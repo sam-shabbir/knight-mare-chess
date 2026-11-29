@@ -78,7 +78,14 @@ h2{font-family:Georgia,serif;font-size:17px;margin:0 0 6px;font-weight:700}
 .sq.sel::before{background:var(--sel)}
 .sq.check{background:radial-gradient(circle,#ff5a5a 0,#e03c3c 35%,transparent 75%)}
 .sq .dot{position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(20,18,30,.28);z-index:2}
-.sq .ring{position:absolute;inset:4%;border-radius:50%;border:5px solid rgba(20,18,30,.28);z-index:2}
+.sq .ring{position:absolute;inset:4%;width:auto;height:auto;flex:none;border-radius:50%;border:5px solid rgba(20,18,30,.28);z-index:2}
+.sq.reach::after{content:"";position:absolute;inset:0;background:rgba(111,183,229,.32);pointer-events:none}
+.sq.thr{box-shadow:inset 0 0 0 4px #e5484d}.sq.tgt{box-shadow:inset 0 0 0 4px #3fb27f}.sq.thr.tgt{box-shadow:inset 0 0 0 4px #e5484d}
+.sq .lp{position:absolute;inset:6%;border-radius:50%;border:4px dashed #f08c2e;z-index:2;pointer-events:none}
+.sq .hit{position:absolute;top:2px;right:3px;font-size:11px;font-weight:700;line-height:1;color:#fff;background:#f08c2e;border-radius:4px;padding:1px 3px;z-index:3;pointer-events:none}
+.ins-bar{margin-top:6px}.ins-bar button{font-size:12.5px;padding:6px 2px}.ins-bar button.on{background:var(--accent);color:var(--accent-ink)}
+.ins-note{margin:4px 2px 0;line-height:1.45}.ins-note div{margin-top:2px}
+.ins-sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
 .sq.wrong{animation:wrong .45s}
 @keyframes wrong{0%,100%{box-shadow:none}30%,70%{box-shadow:inset 0 0 0 4px var(--bad)}}
 .pc{position:relative;z-index:1;font-size:11cqw;line-height:1;font-family:"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2","DejaVu Sans",serif;pointer-events:none}
@@ -110,6 +117,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .actions.two{grid-template-columns:1fr 1fr}
 .actions button{flex:1;min-width:64px;border:0;background:var(--surface);border-radius:10px;padding:9px 4px;font-size:13px;color:var(--text)}
 .actions button.on{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.actions button.primary{background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14.5px;padding:11px 4px}
 .actions button:disabled{opacity:.35}
 .moves{background:var(--surface);border-radius:12px;padding:8px 10px;margin-top:8px;max-height:120px;overflow:auto;font-size:14px;line-height:1.9}
 .moves .n{color:var(--muted);margin-right:3px}
@@ -278,6 +286,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <div class="board-box"><div class="board" id="gBoard"></div><svg class="arrows" id="gArrows" viewBox="0 0 800 800"></svg></div>
 </div>
 <div class="player-row" id="botRow"></div>
+<div class="seg ins-bar" id="gInsBar" role="group" aria-label="Show on board"></div><div class="hint ins-note" id="gInsNote"></div>
 <div class="actions hidden" id="clockBtns">
 <button data-add="5">+5 min</button>
 <button data-add="3">+3 min</button>
@@ -297,6 +306,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <div class="row"><label>Computer plays</label><div class="seg" id="sbCpu" style="max-width:66%"><button data-v="w">White</button><button data-v="b">Black</button><button data-v="both">Both</button><button data-v="none">Neither</button></div></div>
 <div class="actions" style="margin-top:6px"><button id="sbBest">Best move now</button><button id="sbFinish">Finish &amp; review</button><button id="sbEditor">Edit this position</button></div>
 <div class="actions two" style="margin-top:6px"><button id="sbSave">Save to My puzzles</button><button id="sbSimilar">Similar famous positions</button></div>
+<div class="actions" style="margin-top:6px"><button id="sbNew">＋ New puzzle</button></div>
 <p class="hint" id="sbHint"></p>
 </div>
 <div class="moves" id="gMoves"></div>
@@ -343,6 +353,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <div class="board-box"><div class="board" id="rBoard"></div><svg class="arrows" id="rArrows" viewBox="0 0 800 800"></svg></div>
 </div>
 <div class="player-row" id="rBot"></div>
+<div class="seg ins-bar" id="rInsBar" role="group" aria-label="Show on board"></div><div class="hint ins-note" id="rInsNote"></div>
 <div class="coach" id="rCard"></div>
 <div class="panel" id="rExplore" style="margin-top:8px"><h2>Move explorer</h2><p class="hint">Tap any piece of the side to move: the engine scores every move it can make and shows the line. Or ask for the best move in the position and why it beats the others.</p><div class="actions" style="margin-top:6px"><button id="rxBest">Best move and why</button><button id="rxSimilar">Similar famous positions</button><button id="rxClear">Clear</button></div><div id="rxOut"></div></div>
 <div class="nav"><button id="rFirst" aria-label="First move">⏮</button><button id="rPrev" aria-label="Previous move">◀</button><button id="rBest">Show best</button><button id="rNext" aria-label="Next move">▶</button><button id="rLast" aria-label="Last move">⏭</button></div>
@@ -404,7 +415,8 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <button data-t="wk" title="White king"><span class="pc w">♚&#xFE0E;</span></button><button data-t="wq" title="White queen"><span class="pc w">♛&#xFE0E;</span></button><button data-t="wr" title="White rook"><span class="pc w">♜&#xFE0E;</span></button><button data-t="wb" title="White bishop"><span class="pc w">♝&#xFE0E;</span></button><button data-t="wn" title="White knight"><span class="pc w">♞&#xFE0E;</span></button><button data-t="wp" title="White pawn"><span class="pc w">♟&#xFE0E;</span></button><button data-t="sel" class="tool">✋ Select</button>
 <button data-t="bk" title="Black king"><span class="pc b">♚&#xFE0E;</span></button><button data-t="bq" title="Black queen"><span class="pc b">♛&#xFE0E;</span></button><button data-t="br" title="Black rook"><span class="pc b">♜&#xFE0E;</span></button><button data-t="bb" title="Black bishop"><span class="pc b">♝&#xFE0E;</span></button><button data-t="bn" title="Black knight"><span class="pc b">♞&#xFE0E;</span></button><button data-t="bp" title="Black pawn"><span class="pc b">♟&#xFE0E;</span></button><button data-t="x" class="tool">✕ Erase</button>
 </div>
-<div class="actions" style="margin-top:8px"><button id="edStartPos">Start position</button><button id="edClear">Empty board</button><button id="edFlip">Flip board</button></div>
+<div class="actions" style="margin-top:8px"><button id="edNew" class="primary">＋ New puzzle</button></div>
+<div class="actions" style="margin-top:6px"><button id="edStartPos">Start position</button><button id="edClear">Empty board</button><button id="edFlip">Flip board</button></div>
 <div class="actions two" style="margin-top:6px"><button id="edRemove">Remove selected piece</button><button id="edUndo">Undo</button></div>
 <div class="coach" id="edMsg" style="margin-top:8px"></div>
 <div class="panel">
@@ -609,11 +621,14 @@ if(o.last&&(o.last.from===sq||o.last.to===sq))cls+=' last';
 if(o.sel===sq)cls+=' sel';
 if(o.check&&p&&p.type==='k'&&p.color===g.turn())cls+=' check';
 if(o.wrong===sq)cls+=' wrong';
+const IN=o.ins&&o.ins[sq];if(IN)for(const k of['reach','thr','tgt'])if(IN.includes(k))cls+=' '+k;
 h+='<div class="'+cls+'" data-sq="'+sq+'">';
 if(r===7)h+='<span class="coord f">'+sq[0]+'</span>';
 if(c===0)h+='<span class="coord r">'+sq[1]+'</span>';
 if(o.names&&!(r===7||c===0))h+='<span class="sqname">'+sq+'</span>';
 if(p)h+='<span class="pc '+p.color+'">'+GLYPH[p.type]+VS+'</span>';
+if(IN&&IN.includes('lastpc'))h+='<span class="lp"></span>';
+if(IN&&IN.includes('hit'))h+='<span class="hit">!</span>';
 if(o.targets&&o.targets[sq])h+=o.targets[sq]==='c'?'<span class="ring"></span>':'<span class="dot"></span>';
 h+='</div>';
 }
@@ -805,7 +820,9 @@ const fen=G.preview?G.preview.fenAfter:G.g.fen();
 let targets=null;
 if(G.sel&&!G.preview){targets={};for(const m of G.g.moves({square:G.sel,verbose:true}))targets[m.to]=m.captured?'c':'m'}
 const lm=G.preview?G.preview.mv:lastMove();
-renderBoard($('gBoard'),$('gArrows'),fen,{orient:G.orient,sel:G.sel,targets,last:lm,check:new Chess(fen).in_check(),arrows:G.arrows,wrong:G.wrong,names:S.set.squareNames});
+const insR=boardInsight(fen,{sel:G.preview?null:G.sel,last:lm,me:G.edFen?new Chess(fen).turn():G.pc});
+$('gInsNote').innerHTML=insR.notes.map(n=>'<div>'+n+'</div>').join('');
+renderBoard($('gBoard'),$('gArrows'),fen,{orient:G.orient,sel:G.sel,targets,last:lm,check:new Chess(fen).in_check(),arrows:G.arrows,wrong:G.wrong,names:S.set.squareNames,ins:insR.sq});
 const opp=G.pc==='w'?'b':'w';const turn=new Chess(fen).turn();
 const top=G.orient===G.pc?opp:G.pc,bot=top===opp?G.pc:opp;
 const nm=c=>G.edFen?(cpuMoves(c)?compName():'You'):c===G.pc?'You':(G.train?'Your repertoire':compName());
@@ -1211,7 +1228,10 @@ const prev=R.ev[i-1];
 if(i>0&&prev&&R.showBest&&prev.best&&prev.best!==R.ucis[i-1])arrows.push({from:prev.best.slice(0,2),to:prev.best.slice(2,4),color:'#86c08a'});
 if(R.rxFen!==fen){R.rxFen=fen;R.rxArrows=null;if(typeof RX!=='undefined'){RX.tok++;RX.sel=null;$('rxOut').innerHTML=''}}
 if(R.rxArrows)arrows=R.rxArrows;
-renderBoard($('rBoard'),$('rArrows'),fen,{orient,last:mv,sel:typeof RX!=='undefined'?RX.sel:null,check:new Chess(fen).in_check(),arrows,names:S.set.squareNames});
+const rSel=typeof RX!=='undefined'?RX.sel:null;
+const insR=boardInsight(fen,{sel:rSel,last:mv?Object.assign({san:R.sans[i-1]},mv):null,me:new Chess(fen).turn()});
+$('rInsNote').innerHTML=insR.notes.map(n=>'<div>'+n+'</div>').join('');
+renderBoard($('rBoard'),$('rArrows'),fen,{orient,last:mv,sel:rSel,check:new Chess(fen).in_check(),arrows,names:S.set.squareNames,ins:insR.sq});
 const top=orient==='w'?'b':'w',bot=orient;
 const nm=c=>(c==='w'?(R.hdr.White||'White'):(R.hdr.Black||'Black'));
 playerRow($('rTop'),top,nm(top),fen,false);playerRow($('rBot'),bot,nm(bot),fen,false);
@@ -2035,6 +2055,50 @@ $('edSimilar').onclick=()=>similarSearch(edFen());
 $('sbSimilar').onclick=()=>{if(G.g)similarSearch(G.g.fen())};
 $('rxSimilar').onclick=()=>similarSearch(R.fens[R.i]);
 
+/* ---------- board insights: last move, reach, threats, targets ---------- */
+const INS=Object.assign({last:true,reach:true,threats:false,targets:false},load('knm_ins',{}));
+const PNAME2={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+const rcSq=(r,c)=>'abcdefgh'[c]+(8-r);
+/* squares a piece attacks (B = chess.js board(), row 0 = rank 8). Sliders stop at the first piece of either colour. */
+function attacksFrom(B,r,c){const p=B[r][c],out=[];const add=(rr,cc)=>{if(rr>=0&&rr<8&&cc>=0&&cc<8)out.push([rr,cc])};
+if(p.type==='p'){const d=p.color==='w'?-1:1;add(r+d,c-1);add(r+d,c+1)}
+else if(p.type==='n'){for(const[a,b]of[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]])add(r+a,c+b)}
+else if(p.type==='k'){for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(a||b)add(r+a,c+b)}
+else{const dirs=[];if(p.type!=='b')dirs.push([1,0],[-1,0],[0,1],[0,-1]);if(p.type!=='r')dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
+for(const[a,b]of dirs){let rr=r+a,cc=c+b;while(rr>=0&&rr<8&&cc>=0&&cc<8){out.push([rr,cc]);if(B[rr][cc])break;rr+=a;cc+=b}}}
+return out}
+/* o = {sel, last:{from,to}, me:'w'|'b'}; returns {sq:{e4:['thr',..]}, notes:[html]} */
+function boardInsight(fen,o){
+const B=new Chess(fen).board();const att={w:{},b:{}};const AV={p:1,n:3,b:3,r:5,q:9,k:100};
+for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=B[r][c];if(!p)continue;for(const[rr,cc]of attacksFrom(B,r,c)){const s=rcSq(rr,cc);(att[p.color][s]=att[p.color][s]||[]).push(p.type)}}
+const res={sq:{},notes:[]};const mark=(s,k)=>{(res.sq[s]=res.sq[s]||[]).push(k)};
+const at=s=>{const r=8-+s[1],c='abcdefgh'.indexOf(s[0]);return B[r]&&B[r][c]};
+const nm=(p,s)=>(p.color==='w'?'White':'Black')+' '+PNAME2[p.type]+' '+s;
+/* loose = attacked and either undefended or attacked by something cheaper */
+const loose=(p,s)=>{if(!p||p.type==='k')return false;const A=att[p.color==='w'?'b':'w'][s];if(!A)return false;return!att[p.color][s]||Math.min(...A.map(t=>AV[t]))<AV[p.type]};
+const sw=c=>'<span class="ins-sw" style="background:'+c+'"></span>';
+if(INS.last&&o.last){const p=at(o.last.to);if(p){mark(o.last.to,'lastpc');const hits=[];
+const r=8-+o.last.to[1],c='abcdefgh'.indexOf(o.last.to[0]);
+for(const[rr,cc]of attacksFrom(B,r,c)){const q=B[rr][cc];if(q&&q.color!==p.color){mark(rcSq(rr,cc),'hit');hits.push(PNAME2[q.type]+' '+rcSq(rr,cc))}}
+res.notes.push(sw('#f08c2e')+'<b>Last move:</b> '+nm(p,o.last.to)+(o.last.san?' ('+esc(o.last.san)+')':'')+'. '+(hits.length?'It now attacks: '+hits.join(', ')+'.':'It attacks nothing directly: ask what it prepares.'))}}
+if(INS.reach&&o.sel){const p=at(o.sel);if(p){const r=8-+o.sel[1],c='abcdefgh'.indexOf(o.sel[0]);const sq=attacksFrom(B,r,c).map(([a,b])=>rcSq(a,b));
+const hit=[],guard=[];for(const s of sq){mark(s,'reach');const q=at(s);if(q)(q.color===p.color?guard:hit).push(PNAME2[q.type]+' '+s)}
+res.notes.push(sw('#6fb7e5')+'<b>Reach of the '+PNAME2[p.type]+' on '+o.sel+':</b> '+sq.length+' square'+(sq.length===1?'':'s')+'. '+(hit.length?'Attacks '+hit.join(', ')+'. ':'')+(guard.length?'Defends '+guard.join(', ')+'.':''))}}
+const me=o.me,op=me==='w'?'b':'w';const thr=[],tgt=[];
+for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=B[r][c],s=rcSq(r,c);if(!loose(p,s))continue;
+if(p.color===me&&INS.threats){mark(s,'thr');thr.push(PNAME2[p.type]+' '+s)}
+if(p.color===op&&INS.targets){mark(s,'tgt');tgt.push(PNAME2[p.type]+' '+s)}}
+const who=me==='w'?'White':'Black',them=me==='w'?'Black':'White';
+if(INS.threats)res.notes.push(sw('#e5484d')+'<b>Threats to '+who+':</b> '+(thr.length?thr.join(', ')+' can be taken (undefended, or attacked by a cheaper piece).':'none of '+who+'’s pieces hangs right now.'));
+if(INS.targets)res.notes.push(sw('#3fb27f')+'<b>Targets for '+who+':</b> '+(tgt.length?them+'’s '+tgt.join(', ')+' look loose (simple count: always check what the capture allows).':'no loose '+them+' pieces right now.'));
+return res}
+/* the toggle bar: one shared setting for the game and review boards */
+function insBar(id){const el=$(id);if(!el)return;
+el.innerHTML=[['last','Last move'],['reach','Reach'],['threats','Threats'],['targets','Targets']].map(([k,t])=>'<button data-k="'+k+'" class="'+(INS[k]?'on':'')+'" aria-pressed="'+!!INS[k]+'">'+t+'</button>').join('');
+el.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;INS[b.dataset.k]=!INS[b.dataset.k];store('knm_ins',INS);insBar('gInsBar');insBar('rInsBar');
+if(typeof G!=='undefined'&&G.g&&!$('game').classList.contains('hidden'))renderGame();if(typeof R!=='undefined'&&R.fens&&!$('review').classList.contains('hidden'))renderReview()}}
+insBar('gInsBar');insBar('rInsBar');
+
 /* ---------- boot ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* ---------- puzzle editor: set up any position, then play it against the computer ---------- */
@@ -2091,6 +2155,11 @@ else ED.sel=ED.sel===sq?null:sq;
 edRender()};
 $('edRemove').onclick=()=>{const m=edGrid();if(ED.sel&&m[ED.sel]){delete m[ED.sel];edSetGrid(m)}ED.sel=null;edRender()};
 $('edUndo').onclick=()=>{if(!ED.hist.length)return;ED.board=ED.hist.pop();ED.sel=null;edSave();edRender()};
+/* New puzzle: full reset to the starting position, White at the bottom (a1 bottom-left), White to move, computer plays Black */
+function edNew(){ED.hist.push(ED.board);ED.board=ED_START;ED.turn='w';ED.orient='w';ED.cpu='b';ED.sel=null;ED.tool='sel';edSave();edRender();
+$('edMsg').innerHTML='<b>New puzzle.</b> Starting position, White at the bottom (a1 bottom-left), White to move. Change pieces, side to move or flip the board as you like, then press <b>Start</b>.';$('edMsg').className='coach ok';window.scrollTo({top:0,behavior:'smooth'})}
+$('edNew').onclick=edNew;
+$('sbNew').onclick=()=>{tab('edit');edNew()};
 $('edStartPos').onclick=()=>{ED.hist.push(ED.board);ED.board=ED_START;ED.turn='w';ED.sel=null;edSave();edRender()};
 $('edClear').onclick=()=>{ED.hist.push(ED.board);ED.board='8/8/8/8/8/8/8/8';ED.sel=null;edSave();edRender()};
 $('edFlip').onclick=()=>{ED.orient=ED.orient==='w'?'b':'w';edSave();edRender()};
