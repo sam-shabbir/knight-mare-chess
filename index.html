@@ -140,8 +140,16 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .chip{display:inline-flex;align-items:center;gap:4px;border:0;background:var(--bg);border-radius:16px;padding:7px 12px;margin:0 6px 6px 0;font-size:14px}
 .chip.you{box-shadow:inset 0 0 0 1px var(--accent)}
 button:disabled{opacity:.4;cursor:default}
-nav button{padding:6px 5px;font-size:12.5px}
-@media(max-width:430px){nav{gap:0}nav button{padding:6px 2px;font-size:11.5px}}
+nav button{padding:6px 8px;font-size:13.5px}
+@media(max-width:430px){nav{gap:0}nav button{padding:7px 2px;font-size:13px}}
+.board.dragok{touch-action:none}
+.drag-ghost{position:fixed;pointer-events:none;z-index:1000;transform:translate(-50%,-60%) scale(1.15);line-height:1}
+.sq .mk{position:absolute;left:4%;bottom:1%;font-size:2.6cqw;font-weight:800;z-index:3;pointer-events:none;line-height:1}.sq .mk.x{color:#e5484d}.sq .mk.o{color:#3fb27f}
+.confirm-bar{display:flex;gap:8px;align-items:center;margin-top:8px;background:var(--surface);border-radius:10px;padding:8px 10px}.confirm-bar span{flex:1}.confirm-bar .btn{width:auto;padding:9px 16px}
+.td-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.td-item{background:var(--bg);border-radius:10px;padding:8px}.td-top{display:flex;justify-content:space-between;gap:4px;font-size:13px;margin-bottom:5px}
+.td-item .tr{height:6px;background:var(--surface);border-radius:3px;overflow:hidden;margin-bottom:7px}.td-item .tr div{height:100%;background:var(--accent)}.td-item.done .tr div{background:#3fb27f}.td-item .btn{width:100%}
+.more-grid{display:grid;gap:6px;margin-top:8px}.lprog{font-size:11.5px;opacity:.8;font-weight:400}
+.search{width:100%;padding:9px;border-radius:8px;margin:4px 0 8px;border:1px solid var(--raised);background:var(--bg);color:var(--text)}
 /* games list */
 .gitem{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
 .gitem:first-of-type{border-top:0}
@@ -220,18 +228,21 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <div class="brand"><img src="logo-wide.png" alt="Knight-Mare Chess"></div>
 <nav>
 <button data-tab="home" class="on">Play</button>
-<button data-tab="rep">Openings</button>
-<button data-tab="review">Review</button>
-<button data-tab="games">Games</button>
 <button data-tab="puz">Puzzles</button>
 <button data-tab="learn">Learn</button>
-<button data-tab="edit">Editor</button>
-<button data-tab="plan">Plan</button>
+<button data-tab="review">Review</button>
+<button data-tab="rep" class="hidden">Openings</button>
+<button data-tab="games" class="hidden">Games</button>
+<button data-tab="edit" class="hidden">Editor</button>
+<button data-tab="plan" class="hidden">Plan</button>
+<button id="navMore" aria-haspopup="dialog">More ▾</button>
 </nav>
 <div class="rating-chip"><b id="ratingNum">1600</b>rating</div>
 </header>
 <!-- HOME / SETUP -->
 <section id="home">
+<div class="panel hidden" id="instBan"><h2>📲 Keep your saves safe: install the app</h2><p class="hint" id="instTxt"></p><div class="actions"><button id="instGo" class="primary hidden">Install</button><button id="instNo">Not now</button></div></div>
+<div class="panel" id="today"></div>
 <div class="panel">
 <div class="seg" id="modeSeg">
 <button data-v="drill">Opening drill</button>
@@ -270,6 +281,10 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <div class="row"><label for="theme">Colours</label>
 <select id="theme"><option value="moonlit">Moonlit</option><option value="wood">Wood</option><option value="green">Tournament green</option><option value="slate">Slate</option><option value="contrast">High contrast</option></select></div>
 <div class="row"><label for="squareNames">Name every square</label><input type="checkbox" class="switch" id="squareNames"></div>
+<div class="row"><label for="confirmMoves">Confirm each move before it is played</label><input type="checkbox" class="switch" id="confirmMoves"></div>
+<div class="row"><label for="sound">Sounds</label><input type="checkbox" class="switch" id="sound"></div>
+<div class="row"><label for="animate">Animate moves</label><input type="checkbox" class="switch" id="animate"></div>
+<div class="row" style="display:block"><label>Your level <small class="hint">(sets computer strength, warnings and board helpers)</small></label><div class="seg" id="levelSeg" style="margin-top:6px"><button data-v="beginner">Beginner</button><button data-v="intermediate">Intermediate</button><button data-v="experienced">Experienced</button><button data-v="expert">Expert</button></div></div>
 </div>
 <div class="panel" id="ratingPanel">
 <h2>Your rating</h2>
@@ -294,6 +309,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 </div>
 <div class="coach" id="coach"></div>
 <div class="preview hidden" id="preview"></div>
+<div class="confirm-bar hidden" id="confirmBar"><span id="cfText"></span><button class="btn primary" id="cfYes">Confirm</button><button class="btn" id="cfNo">Cancel</button></div>
 <div class="actions" id="actions">
 <button id="aHint">Hint</button>
 <button id="aAnalyse">Analyse first</button>
@@ -366,7 +382,9 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 </section>
 <!-- GAMES -->
 <section id="games" class="hidden">
-<div class="panel"><h2>Saved games</h2><div id="gList"></div></div>
+<div class="panel"><h2>Saved games</h2><input class="search" id="gSearch" type="search" placeholder="Search by name, opening, date or result"><div id="gList"></div></div>
+<div class="panel"><h2>Backup and restore</h2><p class="hint" id="bkHint"></p><div class="actions"><button id="bkExport">Export backup</button><button id="bkImport">Import backup</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
+<div class="panel"><h2>Recently deleted</h2><div id="trList"></div></div>
 <div class="panel">
 <h2>Review a game from elsewhere</h2>
 <p class="hint">Paste a PGN from Chess.com, Lichess or a book.</p>
@@ -426,9 +444,10 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <p class="hint" id="edCompHint"></p>
 <div class="row"><label for="edFen">FEN</label><input id="edFen" spellcheck="false" style="width:70%;font-size:12px"></div>
 </div>
+<div class="row"><label for="edConfirm">Confirm each move before it is played</label><input type="checkbox" class="switch" id="edConfirm"></div>
 <button class="btn primary" id="edStart">Start game</button>
 <div class="actions two" style="margin-top:8px"><button id="edSavePos">Save position</button><button id="edSimilar">Similar famous positions</button></div>
-<div class="panel" style="margin-top:12px"><h2>My puzzles</h2><div id="edMyList"></div></div>
+<div class="panel" style="margin-top:12px"><h2>My puzzles</h2><input class="search" id="edSearch" type="search" placeholder="Search My puzzles"><div id="edMyList"></div><p class="hint">Deleted puzzles can be restored for 60 days from More › Saved games › Recently deleted.</p></div>
 </section>
 <section id="puz" class="hidden">
 <div id="pHome">
@@ -476,7 +495,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <script src="famous.js"></script>
 <script src="explorer.js"></script>
 <script src="learn.js"></script>
-<script>const SF_URL='lib/stockfish.asm.js';</script>
+<script>const SF_URL='lib/stockfish.asm.js',SF19_URL='lib/stockfish-19-lite-single.js';</script>
 <script src="gambits.js"></script>
 <script>
 const OPENINGS=[
@@ -519,7 +538,7 @@ if(typeof GAMBIT_OPENINGS!=='undefined')OPENINGS.push(...GAMBIT_OPENINGS);
 function load(k,d){try{const v=localStorage.getItem(k);return v?Object.assign(Array.isArray(d)?[]:{},d,JSON.parse(v)):d}catch(e){return d}}
 function loadArr(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):[]}catch(e){return[]}}
 function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-const DEF={mode:'practice',opening:'italian',side:'w',elo:1500,bookDepth:'full',afterBook:'continue',speed:'normal',blunderCheck:true,showEval:false,squareNames:false,theme:'moonlit',clock:'none'};
+const DEF={mode:'practice',opening:'italian',side:'w',elo:1500,bookDepth:'full',afterBook:'continue',speed:'normal',blunderCheck:true,showEval:false,squareNames:false,theme:'moonlit',clock:'none',sound:true,animate:true,confirmMoves:false,level:''};
 const S={set:load('knm_settings',DEF),rating:load('knm_rating',{r:1600,n:0,hist:[]}),drill:load('knm_drill',{}),saved:loadArr('knm_saved'),last:load('knm_last',null)};
 const saveSet=()=>store('knm_settings',S.set);
 /* ---------- helpers ---------- */
@@ -535,20 +554,35 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 function applyTheme(){const t=THEMES[S.set.theme]||THEMES.moonlit;document.documentElement.style.setProperty('--light',t[0]);document.documentElement.style.setProperty('--dark',t[1])}
 /* Stockfish 10 reports larger centipawn numbers than modern engines; scale them down. [Guessing] factor. */
 const CP_SCALE=0.6;
-function scoreToCp(s){if(s.mate!==undefined){const m=s.mate;return m>0?10000-10*m:-10000-10*m}return Math.round(s.cp*CP_SCALE)}
+function scoreToCp(s,scale){if(s.mate!==undefined){const m=s.mate;return m>0?10000-10*m:-10000-10*m}return Math.round(s.cp*(scale||CP_SCALE))}
 function winPct(cp){const c=Math.max(-1000,Math.min(1000,cp));return 50+50*(2/(1+Math.exp(-0.00368208*c))-1)}
 function fmt(cp){if(Math.abs(cp)>9000){const m=Math.round((10000-Math.abs(cp))/10);return (cp>0?'+':'-')+'M'+m}const v=cp/100;return (v>0?'+':'')+v.toFixed(1)}
 function uciToSan(fen,uci){try{const g=new Chess(fen);const m=g.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});return m?m.san:uci}catch(e){return uci}}
 function pvToSan(fen,pv,n){const g=new Chess(fen);const out=[];for(const u of pv.slice(0,n)){const m=g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});if(!m)break;out.push(m.san)}return out}
 function sideName(c){return c==='w'?'White':'Black'}
-/* ---------- engine (Stockfish 10, runs offline in a worker) ---------- */
+/* ---------- engines (run offline in a worker) ----------
+Strong engine = Stockfish 19 lite (WebAssembly) for best moves, hints, review and analysis; its scores are already in pawns (scale 1).
+Stockfish 10 (asm.js, scale 0.6) plays the Elo-limited computer, because the strength model was calibrated on it, and is the fallback
+when WebAssembly is unavailable or the app runs as a single file. */
 class Engine{
-constructor(){
-this.h=null;
+constructor(kind){
+this.h=null;this.scale=CP_SCALE;this.name='Stockfish 10';
 const inl=$('sf-src').textContent.trim();
+if(kind==='strong'&&!inl&&typeof WebAssembly==='object'){this.q=this.startWasm().catch(()=>this.startAsm(inl));return}
+this.q=this.startAsm(inl);
+}
+startWasm(){return new Promise((res,rej)=>{let w;try{w=new Worker(SF19_URL)}catch(e){rej(e);return}
+const to=setTimeout(()=>{w.terminate();rej(new Error('timeout'))},15000);
+w.onerror=e=>{clearTimeout(to);w.terminate();rej(e)};
+w.onmessage=e=>{const l=typeof e.data==='string'?e.data:'';
+if(l==='uciok'){clearTimeout(to);this.w=w;this.scale=1;this.name='Stockfish 19';w.onerror=null;w.onmessage=e2=>{const l2=typeof e2.data==='string'?e2.data:'';if(this.h)this.h(l2)};
+w.postMessage('setoption name Hash value 32');res()}};
+w.postMessage('uci')})}
+startAsm(inl){
 /* Single-file build carries the engine inline. The web build fetches it once; the service worker keeps it for offline use. */
+this.scale=CP_SCALE;this.name='Stockfish 10';
 const src=inl?Promise.resolve(inl):fetch(SF_URL).then(r=>{if(!r.ok)throw new Error('http');return r.text()});
-this.q=src.then(code=>{
+return src.then(code=>{
 this.w=new Worker(URL.createObjectURL(new Blob([code],{type:'application/javascript'})));
 this.w.onmessage=e=>{const l=typeof e.data==='string'?e.data:'';if(this.h)this.h(l)};
 this.w.postMessage('uci');this.w.postMessage('setoption name Hash value 32');
@@ -564,7 +598,7 @@ const t=l.split(' ');const i=t.indexOf('multipv');const k=i>0?+t[i+1]:1;
 const si=t.indexOf('score');const sc=t[si+1]==='mate'?{mate:+t[si+2]}:{cp:+t[si+2]};
 const d=+t[t.indexOf('depth')+1];
 const pv=t.slice(t.indexOf('pv')+1).filter(x=>/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(x));const old=lines[k];
-if(!old||d>old.depth||(d===old.depth&&pv.length>=old.pv.length)||pv[0]!==old.pv[0])lines[k]={k,cp:scoreToCp(sc),depth:d,pv:(old&&old.pv[0]===pv[0]&&old.pv.length>pv.length)?old.pv:pv};
+if(!old||d>old.depth||(d===old.depth&&pv.length>=old.pv.length)||pv[0]!==old.pv[0])lines[k]={k,cp:scoreToCp(sc,this.scale),depth:d,pv:(old&&old.pv[0]===pv[0]&&old.pv.length>pv.length)?old.pv:pv};
 }else if(l.startsWith('bestmove')){
 this.h=null;const arr=Object.values(lines).sort((a,b)=>a.k-b.k);
 res({best:l.split(' ')[1],lines:arr,cp:arr.length?arr[0].cp:0});
@@ -578,7 +612,9 @@ const p=this.q.then(job);this.q=p.catch(()=>{});return p;
 }
 }
 let ENGINE=null;
-function engine(){if(!ENGINE)ENGINE=new Engine();return ENGINE}
+function engine(){if(!ENGINE)ENGINE=new Engine('strong');return ENGINE}
+/* the Elo-limited sparring partner */
+let WEAK=null;function weakEngine(){if(!WEAK)WEAK=new Engine('weak');return WEAK}
 const evalCache=new Map();
 function terminalEval(fen){const g=new Chess(fen);if(g.in_checkmate())return{cp:-10000,best:null,lines:[],terminal:true};if(g.in_stalemate()||g.insufficient_material())return{cp:0,best:null,lines:[],terminal:true};return null}
 /* score is from the side-to-move's point of view */
@@ -629,10 +665,12 @@ if(o.names&&!(r===7||c===0))h+='<span class="sqname">'+sq+'</span>';
 if(p)h+='<span class="pc '+p.color+'">'+GLYPH[p.type]+VS+'</span>';
 if(IN&&IN.includes('lastpc'))h+='<span class="lp"></span>';
 if(IN&&IN.includes('hit'))h+='<span class="hit">!</span>';
+if(IN&&IN.includes('thr'))h+='<span class="mk x" aria-label="threatened">✕</span>';else if(IN&&IN.includes('tgt'))h+='<span class="mk o" aria-label="target">◎</span>';
 if(o.targets&&o.targets[sq])h+=o.targets[sq]==='c'?'<span class="ring"></span>':'<span class="dot"></span>';
 h+='</div>';
 }
 el.innerHTML=h;
+boardMoved(el,fen,o);
 drawArrows(svg,o.arrows||[],flip);
 }
 function sqXY(sq,flip){let f='abcdefgh'.indexOf(sq[0]),r=8-+sq[1];if(flip){f=7-f;r=7-r}return[f*100+50,r*100+50]}
@@ -681,7 +719,8 @@ function tab(name){
 for(const s of['home','game','review','games','rep','puz','plan','learn','edit'])$(s).classList.toggle('hidden',s!==name);
 const navName=name==='game'?'home':name;
 document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===navName));
-if(name==='games')renderGames();
+$('navMore').classList.toggle('on',['rep','games','edit','plan'].includes(navName));
+if(name==='games')renderGames();if(name==='home'&&typeof renderToday==='function')renderToday();if(name==='edit')$('edConfirm').checked=!!S.set.confirmMoves;
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 if(b.dataset.tab==='home'&&G.g&&!G.over)return tab('game');
@@ -695,7 +734,8 @@ for(const[id,k]of segs){const el=$(id);el.onclick=e=>{const v=e.target.dataset.v
 sel.onchange=()=>{S.set.opening=sel.value;if(sel.value.startsWith('rep:')){const c=courseById(sel.value.slice(4));if(c)S.set.side=c.side}saveSet();syncSetup()};
 $('elo').value=S.set.elo;$('elo').oninput=()=>{S.set.elo=+$('elo').value;$('eloVal').textContent=S.set.elo;saveSet()};
 for(const k of['bookDepth','afterBook','speed','theme','clock']){$(k).value=S.set[k];$(k).onchange=()=>{S.set[k]=$(k).value;saveSet();applyTheme()}}
-for(const k of['blunderCheck','showEval','squareNames']){$(k).checked=S.set[k];$(k).onchange=()=>{S.set[k]=$(k).checked;saveSet()}}
+for(const k of['blunderCheck','showEval','squareNames','confirmMoves','sound','animate']){$(k).checked=S.set[k];$(k).onchange=()=>{S.set[k]=$(k).checked;saveSet()}}
+$('edConfirm').checked=S.set.confirmMoves;$('edConfirm').onchange=()=>{S.set.confirmMoves=$('edConfirm').checked;$('confirmMoves').checked=S.set.confirmMoves;saveSet()};
 $('startRating').value=S.rating.r;
 $('startRating').onchange=()=>{const v=Math.max(400,Math.min(2800,+$('startRating').value||1600));if(S.rating.n===0){S.rating.r=v;store('knm_rating',S.rating);syncRating()}};
 $('startBtn').onclick=()=>startGame();
@@ -890,6 +930,7 @@ if(G.mode==='practice'&&G.analyseOn)return startPreview(mv,fenAfter,leaving,hit)
 if(G.mode!=='rated'&&S.set.blunderCheck&&!hit){
 const ok=await blunderCheck(mv,fenAfter);if(!ok){renderGame();return}
 }
+if(S.set.confirmMoves&&G.mode!=='drill'&&!(await confirmMove(mv,fenAfter)))return;
 commitPlayer(mv,leaving,hit);
 }
 function commitPlayer(mv,leaving,hit){
@@ -959,7 +1000,7 @@ let uci;
 if(inBook()){const kids=expectedKids();const c=G.path?kids[0]:kids[Math.floor(Math.random()*kids.length)];
 const m=new Chess(fen).move(c.m);uci=m.from+m.to+(m.promotion||'');G.node=c;G.bookPlies=p+1}
 else if(G.best||force){G.node=null;coach('The computer is thinking…','');const res=await engine().run(fen,{movetime:2000});if(gid!==G.id)return;uci=res.best}
-else{G.node=null;const st=strength(G.elo);const res=await engine().run(fen,{depth:st.depth,movetime:st.movetime,multipv:st.multipv});if(gid!==G.id)return;uci=pickMove(res,st,fen)}
+else{G.node=null;const st=strength(G.elo);const res=await (G.elo>=2500?engine():weakEngine()).run(fen,{depth:st.depth,movetime:st.movetime,multipv:st.multipv});if(gid!==G.id)return;uci=pickMove(res,st,fen)}
 const want={fast:250,normal:700,slow:1400}[S.set.speed]||700;
 const wait=want-(performance.now()-t0);if(wait>0)await sleep(wait);
 if(gid!==G.id||G.over)return;
@@ -1098,7 +1139,7 @@ function cpuMoves(c){return G.cpu==='both'||G.cpu===c}
 function humanTurn(){return G.edFen?(G.hold||!cpuMoves(G.g.turn())):G.g.turn()===G.pc}
 /* ---------- game end + rating ---------- */
 async function endGame(reason){
-if(G.over)return;G.over=true;G.busy=false;G.id++;
+if(G.over)return;G.over=true;G.busy=false;G.id++;dailyGame();playSound('end');
 const g=G.g;let res,why;
 if(reason==='resign'){res=G.pc==='w'?'0-1':'1-0';why='You resigned.'}
 else if(reason==='agreed'){res='1/2-1/2';why='Draw agreed.'}
@@ -1135,7 +1176,7 @@ function gameRecord(res){
 return{id:Date.now(),date:new Date().toISOString().slice(0,16).replace('T',' '),pgn:G.g.pgn(),pc:G.pc,mode:G.mode,elo:G.elo,
 opening:G.opening?G.opening.name:'',book:G.g.history().slice(0,G.bookPlies),result:res||'*'};
 }
-function saveGame(rec){if(S.saved.some(x=>x.id===rec.id))return;S.saved.unshift(rec);if(S.saved.length>300)S.saved.pop();store('knm_saved',S.saved)}
+function saveGame(rec){if(S.saved.some(x=>x.id===rec.id))return;S.saved.unshift(rec);if(S.saved.length>1000)trashPut('game',S.saved.pop());store('knm_saved',S.saved)}
 /* ---------- review ---------- */
 const R={rec:null,i:0,ev:[],sans:[],ucis:[],fens:[],marks:[],showBest:false,token:0};
 async function openReview(rec){
@@ -1281,14 +1322,15 @@ $('rPgn').onclick=()=>{if(R.rec)downloadPgn(R.rec)};
 $('rCopy').onclick=async()=>{if(!R.rec)return;try{await navigator.clipboard.writeText(R.rec.pgn);$('rCopy').textContent='Copied'}catch(e){modal('Copy this PGN','<textarea readonly>'+esc(R.rec.pgn)+'</textarea>',[['ok','Done']])}};
 /* ---------- games list ---------- */
 function renderGames(){
-const L=S.saved;
+const q=($('gSearch').value||'').trim().toLowerCase();const L=S.saved.filter(r=>matchQ(q,r.name||'',r.opening||'',r.date||'',r.result||''));
+renderTrash();renderBackup();
 $('gList').innerHTML=L.length?L.map(r=>'<div class="gitem"><div class="t">'+esc(r.name||r.opening||'Free game')+' <small>'+esc(r.date)+' · '+sideName(r.pc)+' vs '+(r.mode==='import'?'import':'computer '+r.elo)+' · '+esc(r.result)+'</small></div>'+
 '<button class="btn small" data-a="rev" data-id="'+r.id+'">Review</button><button class="btn small" data-a="ren" data-id="'+r.id+'">Rename</button><button class="btn small" data-a="pgn" data-id="'+r.id+'">PGN</button><button class="btn small" data-a="del" data-id="'+r.id+'" aria-label="Delete">✕</button></div>').join(''):'<p class="hint">Saved games appear here. Save one from the end-of-game screen or the review screen.</p>';
 $('gList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const r=S.saved.find(x=>x.id==b.dataset.id);if(!r)return;
 if(b.dataset.a==='rev')openReview(r);
 else if(b.dataset.a==='pgn')downloadPgn(r);
 else if(b.dataset.a==='ren'){const n=await askName('Rename this game',r.name||r.opening||'Game '+r.date);if(n!==null){r.name=n;store('knm_saved',S.saved);renderGames()}}
-else if((await modal('Delete this game?','',[['yes','Delete'],['no','Keep']]))==='yes'){S.saved=S.saved.filter(x=>x!==r);store('knm_saved',S.saved);renderGames()}};
+else if((await modal('Delete this game?','<p class="hint">You can restore it from Recently deleted for 60 days.</p>',[['yes','Delete'],['no','Keep']]))==='yes'){trashPut('game',r);S.saved=S.saved.filter(x=>x!==r);store('knm_saved',S.saved);renderGames()}};
 const keys=Object.keys(S.drill);
 $('drillList').innerHTML=keys.length?keys.map(k=>{const c=k.slice(-1),id=k.slice(0,-2);const d=S.drill[k];const rc=id.startsWith('rep:')?courseById(id.slice(4)):null;return esc(OPEN[id]?OPEN[id].name:rc?rc.name:'Deleted repertoire')+' as '+sideName(c)+': '+d.clean+' clean of '+d.runs+(d.last?' (last '+d.last+')':'')}).join('<br>'):'No drills yet.';
 }
@@ -1827,11 +1869,16 @@ function learnHome(){
 $('lHome').classList.remove('hidden');$('lView').classList.add('hidden');
 document.querySelectorAll('#lSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===LS.part));
 const doneN=part=>LL.filter(l=>l.part===part&&LS.done[l.id]).length;
-$('lStats').innerHTML=plBar('Middlegame lessons',doneN('mid')+' of 100',doneN('mid')/100,'')+plBar('Endgame lessons',doneN('end')+' of 100',doneN('end')/100,'')+[['win','Rules & tactics'],['gam','Gambits'],['ess','Endgame essentials'],['capa','Capablanca']].map(([k,n])=>{const t=LL.filter(l=>l.part===k).length;return t?plBar(n+' lessons',doneN(k)+' of '+t,doneN(k)/t,''):''}).join('');
+const PARTS={mid:'Middlegame',end:'Endgame',win:'Rules & tactics',gam:'Gambits',ess:'Endgame essentials',capa:'Capablanca',prin:'50 principles'};const totN=part=>LL.filter(l=>l.part===part).length;
+document.querySelectorAll('#lSeg button').forEach(b=>{const k=b.dataset.v,t=totN(k);b.innerHTML=esc(PARTS[k]||k)+(t?' <span class="lprog">'+Math.round(doneN(k)/t*100)+'%</span>':'')});
+const allD=LL.filter(l=>LS.done[l.id]).length,curT=totN(LS.part),nx=LL.find(l=>l.part===LS.part&&!LS.done[l.id]);
+$('lStats').innerHTML=plBar('All lessons',allD+' of '+LL.length,LL.length?allD/LL.length:0,'')+(curT?plBar(PARTS[LS.part],doneN(LS.part)+' of '+curT,doneN(LS.part)/curT,''):'')+
+(curT?(nx?'<button class="btn small" id="lCont" style="margin-top:6px">▶ Continue: '+esc(nx.n+'. '+nx.t)+'</button>':'<p class="hint">✓ Every lesson in '+esc(PARTS[LS.part])+' is learned.</p>'):'');
+if(nx&&$('lCont'))$('lCont').onclick=()=>lessonOpen(nx.id);
 let h='';
 if(LS.part==='prin'){let fam='';for(const p of LP){if(p.f!==fam){fam=p.f;h+='<h2 style="margin:12px 0 4px">'+esc(fam)+'</h2>'}
 h+='<div class="prow"><b>P'+p.id+'. '+esc(p.t)+'</b><div>'+esc(p.r)+'</div><div class="hint" style="margin:2px 0 0">'+esc(p.w)+'</div></div>'}}
-else{let mod='';for(const l of LL.filter(x=>x.part===LS.part)){if(l.m!==mod){mod=l.m;h+='<h2 style="margin:12px 0 4px">'+esc(mod)+'</h2>'}
+else{let mod='';for(const l of LL.filter(x=>x.part===LS.part)){if(l.m!==mod){mod=l.m;const ms=LL.filter(x=>x.part===LS.part&&x.m===mod),md=ms.filter(x=>LS.done[x.id]).length;h+='<h2 style="margin:12px 0 4px">'+esc(mod)+' <span class="lprog">'+md+'/'+ms.length+(md===ms.length?' ✓':'')+'</span></h2>'}
 h+='<button class="pset" data-l="'+esc(l.id)+'"><span class="t"><b>'+l.n+'. '+esc(l.t)+'</b><small>'+l.p.map(i=>'P'+i).join(' · ')+(l.fen?' · diagram':'')+'</small></span><span class="cnt">'+(LS.done[l.id]?'✓':'')+'</span></button>'}}
 $('lList').innerHTML=h;
 $('lList').onclick=e=>{const b=e.target.closest('[data-l]');if(b)lessonOpen(b.dataset.l)};
@@ -1844,6 +1891,7 @@ $('lTitle').textContent=(['capa','ess','win','gam'].includes(l.part)?({ess:'Endg
 let h='<h2>'+esc(l.t)+'</h2><div style="margin:4px 0 8px">'+l.p.map(prChip).join('')+'</div><p>'+esc(l.x)+'</p>'+
 '<div class="dodont"><div class="do"><b>Do</b>'+esc(l.do)+'</div><div class="dont"><b>Don\'t</b>'+esc(l.dont)+'</div></div>';
 $('lBody').innerHTML=h;
+{const t=LL.filter(x=>x.part===l.part),d=t.filter(x=>LS.done[x.id]).length;$('lTitle').textContent+=' · '+Math.round(d/t.length*100)+'% of this part learned'}
 $('lBody').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PRIN[+b.dataset.p];modal('P'+p.id+'. '+p.t,'<p><b>'+esc(p.r)+'</b></p><p class="hint">'+esc(p.w)+'</p>',[['ok','OK']])};
 $('lDiag').classList.toggle('hidden',!l.fen);
 if(l.fen){const turn=l.fen.split(' ')[1];renderBoard($('lBoard'),$('lArrows'),l.fen,{orient:'w',names:S.set.squareNames});$('lCap').textContent=(turn==='w'?'White':'Black')+' to move. '+(l.cap||'')}
@@ -1981,7 +2029,8 @@ let MYP=loadArr('knm_mypuz');const mypSave=()=>store('knm_mypuz',MYP);
 const nowStr=()=>new Date().toISOString().slice(0,16).replace('T',' ');
 function mypMoves(p){if(!p.pgn)return 0;const g=new Chess();return g.load_pgn(p.pgn,{sloppy:true})?g.history().length:0}
 function mypRender(){
-$('edMyList').innerHTML=MYP.length?MYP.map(p=>{const n=mypMoves(p);return'<div class="gitem"><div class="t">'+esc(p.name)+' <small>'+esc(p.date)+(n?' · '+n+' move'+(n>1?'s':'')+' played':' · position only')+'</small></div>'+
+const mq=(($('edSearch')||{}).value||'').trim().toLowerCase();const ML=MYP.filter(p=>matchQ(mq,p.name||'',p.date||''));
+$('edMyList').innerHTML=ML.length?ML.map(p=>{const n=mypMoves(p);return'<div class="gitem"><div class="t">'+esc(p.name)+' <small>'+esc(p.date)+(n?' · '+n+' move'+(n>1?'s':'')+' played':' · position only')+'</small></div>'+
 '<button class="btn small" data-a="go" data-id="'+p.id+'">'+(n?'Continue':'Play')+'</button>'+(n?'<button class="btn small" data-a="rev" data-id="'+p.id+'">Review</button>':'')+
 '<button class="btn small" data-a="ed" data-id="'+p.id+'">Edit</button><button class="btn small" data-a="ren" data-id="'+p.id+'">Rename</button><button class="btn small" data-a="del" data-id="'+p.id+'" aria-label="Delete">✕</button></div>'}).join(''):
 '<p class="hint">Nothing saved yet. Use <b>Save position</b> here, or <b>Save to My puzzles</b> during a game.</p>'}
@@ -1990,7 +2039,7 @@ if(a==='go')mypContinue(p);
 else if(a==='rev')openReview({id:p.id,date:p.date,pgn:p.pgn,pc:p.orient||'w',mode:'import',elo:0,opening:p.name,name:p.name,result:'*'});
 else if(a==='ed'){const f=p.fen.split(' ');ED.hist.push(ED.board);ED.board=f[0];ED.turn=f[1];ED.cpu=p.cpu||ED.cpu;ED.comp=p.comp||ED.comp;ED.orient=p.orient||ED.orient;ED.sel=null;edSave();edRender();window.scrollTo({top:0,behavior:'smooth'})}
 else if(a==='ren'){const n=await askName('Rename',p.name);if(n!==null){p.name=n;mypSave();mypRender()}}
-else if(a==='del'&&(await modal('Delete “'+p.name+'”?','',[['yes','Delete'],['no','Keep']]))==='yes'){MYP=MYP.filter(x=>x!==p);mypSave();mypRender()}};
+else if(a==='del'&&(await modal('Delete “'+p.name+'”?','<p class="hint">You can restore it from Recently deleted for 60 days.</p>',[['yes','Delete'],['no','Keep']]))==='yes'){trashPut('puz',p);MYP=MYP.filter(x=>x!==p);mypSave();mypRender()}};
 /* continue a saved game: replay its moves, then wait for you (the computer does not move until you do or press Best move) */
 function mypContinue(p){
 startGame({fen:p.fen,cpu:p.cpu||'b',side:p.cpu==='w'?'b':p.cpu==='b'?'w':(p.orient||'w'),best:p.comp!=='elo',hold:true,myId:p.id});
@@ -2098,6 +2147,150 @@ el.innerHTML=[['last','Last move'],['reach','Reach'],['threats','Threats'],['tar
 el.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;INS[b.dataset.k]=!INS[b.dataset.k];store('knm_ins',INS);insBar('gInsBar');insBar('rInsBar');
 if(typeof G!=='undefined'&&G.g&&!$('game').classList.contains('hidden'))renderGame();if(typeof R!=='undefined'&&R.fens&&!$('review').classList.contains('hidden'))renderReview()}}
 insBar('gInsBar');insBar('rInsBar');
+
+/* ---------- sounds (made in the browser, no files) ---------- */
+let AC=null;
+function playSound(k){if(S.set.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+const t=AC.currentTime;const tone=(f,d,st,type,vol)=>{const o=AC.createOscillator(),gn=AC.createGain();o.type=type||'triangle';o.frequency.setValueAtTime(f,t+st);
+gn.gain.setValueAtTime(0.0001,t+st);gn.gain.exponentialRampToValueAtTime(vol||0.22,t+st+0.005);gn.gain.exponentialRampToValueAtTime(0.0001,t+st+d);o.connect(gn).connect(AC.destination);o.start(t+st);o.stop(t+st+d+0.03)};
+if(k==='move')tone(520,0.07,0,'triangle',.22);
+else if(k==='capture'){tone(300,0.08,0,'square',.10);tone(170,0.13,0.02,'triangle',.24)}
+else if(k==='check'){tone(660,0.09,0,'triangle',.22);tone(880,0.13,0.09,'triangle',.2)}
+else if(k==='end'){tone(523,.16,0);tone(659,.16,.13);tone(784,.3,.26)}}catch(e){}}
+/* iPhone only allows sound after a tap: wake the audio on the first touch */
+document.addEventListener('pointerdown',()=>{if(S.set.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}},{once:true});
+/* called by renderBoard after each redraw: sound + slide animation when a new move appears */
+function boardMoved(el,fen,o){
+const place=fen.split(' ')[0],cnt=(place.match(/[a-zA-Z]/g)||[]).length;
+const old=el._fen;el._fen=fen;const oldCnt=el._cnt;el._cnt=cnt;
+if(!old||!o.last||old.split(' ')[0]===place)return;
+/* only a forward step: the moved piece stood on its from-square in the old position */
+let oldP=null,newP=null;try{oldP=new Chess(old).get(o.last.from);newP=new Chess(fen).get(o.last.to)}catch(e){}
+if(!oldP||!newP||oldP.color!==newP.color)return;
+playSound(o.check?'check':oldCnt>cnt?'capture':'move');
+if(S.set.animate===false||DRAG.dropped){DRAG.dropped=false;return}
+const pc=el.querySelector('.sq[data-sq="'+o.last.to+'"] .pc');if(!pc)return;
+const flip=o.orient==='b';const[x1,y1]=sqXY(o.last.from,flip),[x2,y2]=sqXY(o.last.to,flip);const k=el.clientWidth/800;
+pc.style.transition='none';pc.style.transform='translate('+((x1-x2)*k)+'px,'+((y1-y2)*k)+'px)';pc.style.zIndex=5;
+requestAnimationFrame(()=>requestAnimationFrame(()=>{pc.style.transition='transform .16s ease-out';pc.style.transform=''}));
+}
+/* ---------- drag and drop (tap-tap still works): turns a drag into the same two clicks the boards already understand ---------- */
+const DRAG={dropped:false,suppress:false};
+function enableDrag(id,canStart){const board=$(id);if(!board)return;board.classList.add('dragok');
+let st=null;
+const clickSq=sq=>{const t=board.querySelector('.sq[data-sq="'+sq+'"]');if(t)t.dispatchEvent(new MouseEvent('click',{bubbles:true}))};
+board.addEventListener('click',e=>{if(DRAG.suppress&&e.isTrusted){e.stopPropagation();e.preventDefault()}},true);
+board.addEventListener('pointerdown',e=>{if(e.button!==0||(canStart&&!canStart()))return;const t=e.target.closest('.sq');if(!t||!t.querySelector('.pc'))return;
+st={sq:t.dataset.sq,x:e.clientX,y:e.clientY,id:e.pointerId,on:false,ghost:null}});
+board.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;
+if(!st.on){if(Math.hypot(e.clientX-st.x,e.clientY-st.y)<7)return;
+const startSq=board.querySelector('.sq[data-sq="'+st.sq+'"]');if(!startSq.classList.contains('sel'))clickSq(st.sq);
+const sel=board.querySelector('.sq[data-sq="'+st.sq+'"]');if(!sel||!sel.classList.contains('sel')){st=null;return}
+const pc=sel.querySelector('.pc');if(!pc){st=null;return}
+st.on=true;try{board.setPointerCapture(e.pointerId)}catch(_){}
+const g=document.createElement('div');g.className='drag-ghost';g.innerHTML=pc.outerHTML;g.style.fontSize=getComputedStyle(pc).fontSize;document.body.appendChild(g);st.ghost=g;pc.style.opacity='.25'}
+st.ghost.style.left=e.clientX+'px';st.ghost.style.top=e.clientY+'px'});
+const end=e=>{if(!st||e.pointerId!==st.id)return;const s=st;st=null;if(!s.on)return;
+s.ghost.remove();DRAG.suppress=true;setTimeout(()=>{DRAG.suppress=false},60);
+const el=document.elementFromPoint(e.clientX,e.clientY);const t=el&&el.closest('.sq');
+if(t&&board.contains(t)&&t.dataset.sq!==s.sq){DRAG.dropped=true;clickSq(t.dataset.sq);setTimeout(()=>{DRAG.dropped=false},400)}
+else{const p=board.querySelector('.sq[data-sq="'+s.sq+'"] .pc');if(p)p.style.opacity=''}};
+board.addEventListener('pointerup',end);board.addEventListener('pointercancel',e=>{if(st&&st.ghost)st.ghost.remove();const s=st;st=null;if(s){const p=board.querySelector('.sq[data-sq="'+s.sq+'"] .pc');if(p)p.style.opacity=''}});
+}
+enableDrag('gBoard');enableDrag('pBoard');enableDrag('eBoard');enableDrag('gmBoard');enableDrag('edBoard',()=>ED.tool==='sel');
+/* ---------- confirm each move ---------- */
+function confirmMove(mv,fenAfter){return new Promise(res=>{
+G.preview={mv,fenAfter};renderGame();const bar=$('confirmBar');$('cfText').innerHTML='Play <b>'+esc(mv.san)+'</b>?';bar.classList.remove('hidden');
+const done=v=>{bar.classList.add('hidden');G.preview=null;$('cfYes').onclick=$('cfNo').onclick=null;if(!v)renderGame();res(v)};
+$('cfYes').onclick=()=>done(true);$('cfNo').onclick=()=>done(false)})}
+/* ---------- daily counters for the Today card ---------- */
+const dayStr=()=>new Date().toISOString().slice(0,10);
+function daily(){const d=load('knm_daily',{day:'',games:0});if(d.day!==dayStr()){d.day=dayStr();d.games=0}return d}
+function dailyGame(){const d=daily();d.games++;store('knm_daily',d)}
+function renderToday(){const el=$('today');if(!el)return;
+const pz=pzToday(),goalP=S.set.level==='beginner'?5:10;
+const les=Object.values(LS.done).filter(t=>new Date(t).toISOString().slice(0,10)===dayStr()).length;
+const gm=daily().games;
+const item=(k,lab,n,goal,btn)=>'<div class="td-item'+(n>=goal?' done':'')+'"><div class="td-top"><b>'+lab+'</b><span>'+Math.min(n,goal)+' / '+goal+(n>=goal?' ✓':'')+'</span></div><div class="tr"><div style="width:'+Math.min(100,n/goal*100)+'%"></div></div><button class="btn small" data-td="'+k+'">'+btn+'</button></div>';
+const allDone=pz>=goalP&&les>=1&&gm>=1;
+const bk=load('knm_backup',{at:0}).at,hasSaves=S.saved.length+MYP.length>0,old=hasSaves&&Date.now()-bk>14*864e5;
+el.innerHTML='<h2>Today'+(allDone?' · all done, well played!':'')+'</h2><div class="td-grid">'+item('puz','Puzzles',pz,goalP,'Solve')+item('les','Lesson',les,1,'Next lesson')+item('game','Game',gm,1,'Play')+'</div>'+
+(old?'<p class="hint" style="margin-top:8px">💾 '+(bk?'Your last backup was '+Math.floor((Date.now()-bk)/864e5)+' days ago.':'You have never made a backup.')+' <a href="#" data-td="backup">Back up now</a></p>':'');
+el.onclick=e=>{const b=e.target.closest('[data-td]');if(!b)return;e.preventDefault();const k=b.dataset.td;
+if(k==='puz')navGo('puz');else if(k==='game')$('startBtn').scrollIntoView({behavior:'smooth',block:'center'});else if(k==='backup')backupExport();
+else if(k==='les'){navGo('learn');const n=nextLesson();if(n)lessonOpen(n.id)}}}
+function nextLesson(){const order=S.set.level==='beginner'?['win','ess','mid','end','gam','capa']:[LS.part,'mid','end','win','ess','gam','capa'];
+for(const p of order){const l=LL.find(x=>x.part===p&&!LS.done[x.id]);if(l){LS.part=p;return l}}return null}
+/* ---------- navigation: 5 tabs, the rest under More ---------- */
+const MORE_TABS=[['rep','Openings','Repertoire, drills and the opening explorer'],['games','Saved games','Your games, PGN import, backup, recently deleted'],['edit','Editor','Set up any position, play it out, My puzzles'],['plan','Plan','Your training plan and progress']];
+function navGo(t){const b=document.querySelector('nav button[data-tab="'+t+'"]');if(b)b.click()}
+$('navMore').onclick=async()=>{const v=await modal('More',
+'<div class="more-grid">'+MORE_TABS.map(([k,t,d])=>'<button class="pset" data-v="'+k+'"><span class="t"><b>'+t+'</b><small>'+d+'</small></span></button>').join('')+'</div>',[['close','Close']]);
+if(v&&v!=='close')navGo(v)};
+/* ---------- level: sensible defaults for beginners up to experts ---------- */
+const LEVELS={beginner:{t:'Beginner',d:'New to chess or under 1000',elo:900,ins:{last:true,reach:true,threats:true,targets:true},blunderCheck:true,squareNames:true},
+intermediate:{t:'Intermediate',d:'About 1000–1800',elo:1400,ins:{last:true,reach:true,threats:true,targets:false},blunderCheck:true,squareNames:false},
+experienced:{t:'Experienced',d:'About 1800–2200',elo:1900,ins:{last:true,reach:false,threats:false,targets:false},blunderCheck:false,squareNames:false},
+expert:{t:'Expert',d:'2200 and above',elo:2400,ins:{last:true,reach:false,threats:false,targets:false},blunderCheck:false,squareNames:false}};
+function applyLevel(k){const L=LEVELS[k];if(!L)return;S.set.level=k;S.set.elo=L.elo;S.set.blunderCheck=L.blunderCheck;S.set.squareNames=L.squareNames;saveSet();
+Object.assign(INS,L.ins);store('knm_ins',INS);insBar('gInsBar');insBar('rInsBar');
+$('elo').value=S.set.elo;$('eloVal').textContent=S.set.elo;$('blunderCheck').checked=S.set.blunderCheck;$('squareNames').checked=S.set.squareNames;
+if(k==='beginner'){LS.part='win';store('knm_lpart',{v:'win'})}
+document.querySelectorAll('#levelSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===k));renderToday()}
+$('levelSeg').onclick=e=>{const v=e.target.closest('[data-v]');if(v)applyLevel(v.dataset.v)};
+document.querySelectorAll('#levelSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.set.level));
+async function firstRun(){if(S.set.level)return;
+const v=await modal('Welcome to Knight’nMare',
+'<p class="hint">The tabs: <b>Play</b> the computer, <b>Puzzles</b>, <b>Learn</b> lessons, <b>Review</b> your games. <b>More</b> holds Openings, Saved games, the Editor and your Plan. The <b>Today</b> card on Play suggests a short daily session.</p><p><b>What is your level?</b> It sets the computer’s strength, warnings and board helpers. You can change it any time in Play › Board.</p>'+
+'<div class="more-grid">'+Object.entries(LEVELS).map(([k,L])=>'<button class="pset" data-v="'+k+'"><span class="t"><b>'+L.t+'</b><small>'+L.d+'</small></span></button>').join('')+'</div>',[['later','Decide later']]);
+if(LEVELS[v])applyLevel(v);else{S.set.level='intermediate';saveSet()}}
+/* ---------- keep saves safe: install banner, persistent storage, backup ---------- */
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+let INSTALL_EVT=null;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function renderInstall(){const el=$('instBan');if(!el)return;const dis=load('knm_instno',{at:0}).at;
+if(isStandalone()||Date.now()-dis<14*864e5||(!isIOS&&!INSTALL_EVT)){el.classList.add('hidden');return}
+$('instTxt').innerHTML=isIOS?'On iPhone or iPad, tap <b>Share</b> (the square with an arrow), then <b>Add to Home Screen</b>. Safari can delete a website’s saved games and puzzles after 7 days without a visit; the installed app keeps them. Make a backup now and then too (More › Saved games).':
+'Install the app so it opens like a normal app, works offline and keeps your saves. Make a backup now and then too (More › Saved games).';
+$('instGo').classList.toggle('hidden',!INSTALL_EVT);el.classList.remove('hidden')}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL_EVT=e;renderInstall()});
+$('instGo').onclick=async()=>{if(!INSTALL_EVT)return;INSTALL_EVT.prompt();await INSTALL_EVT.userChoice;INSTALL_EVT=null;renderInstall()};
+$('instNo').onclick=()=>{store('knm_instno',{at:Date.now()});renderInstall()};
+function backupExport(){const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('knm_'))continue;try{data[k]=JSON.parse(localStorage.getItem(k))}catch(e){}}
+const out={app:'knightnmare',v:1,date:new Date().toISOString(),data};
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='knightnmare-backup-'+dayStr()+'.json';
+document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+store('knm_backup',{at:Date.now()});renderBackup();renderToday();
+modal('Backup saved','<p class="hint">The file <b>'+a.download+'</b> is in your Downloads (on iPhone: the Files app › Downloads). To use it on another device, send it there (AirDrop, email, OneDrive) and press <b>Import backup</b>.</p>',[['ok','OK']])}
+$('bkExport').onclick=backupExport;
+$('bkImport').onclick=()=>$('bkFile').click();
+$('bkFile').onchange=async()=>{const f=$('bkFile').files[0];$('bkFile').value='';if(!f)return;let j;
+try{j=JSON.parse(await f.text())}catch(e){j=null}
+if(!j||j.app!=='knightnmare'||!j.data){modal('Not a Knight’nMare backup','<p class="hint">Choose a file made with <b>Export backup</b>.</p>',[['ok','OK']]);return}
+const D=j.data,n=k=>Array.isArray(D[k])?D[k].length:0;
+const v=await modal('Import backup?','<p>From '+esc((j.date||'').slice(0,16).replace('T',' '))+': <b>'+n('knm_saved')+'</b> saved games, <b>'+n('knm_mypuz')+'</b> of My puzzles, '+Object.keys(D.knm_lessons||{}).length+' lessons learned.</p><p class="hint"><b>Merge</b> keeps everything on this device and adds what is new. <b>Replace</b> makes this device an exact copy of the backup.</p>',[['merge','Merge'],['replace','Replace'],['cancel','Cancel']]);
+if(v==='cancel'||!v)return;
+if(v==='replace'){for(const k of Object.keys(localStorage))if(k.startsWith('knm_'))localStorage.removeItem(k);for(const k in D)store(k,D[k])}
+else for(const k in D){const cur=localStorage.getItem(k);if(cur===null){store(k,D[k]);continue}let L;try{L=JSON.parse(cur)}catch(e){continue}const I=D[k];
+if(Array.isArray(L)&&Array.isArray(I)){const key=x=>x&&typeof x==='object'&&'id'in x?'id:'+x.id:JSON.stringify(x);const seen=new Set(L.map(key));store(k,L.concat(I.filter(x=>!seen.has(key(x)))))}
+else if(L&&I&&typeof L==='object'&&typeof I==='object')store(k,Object.assign({},I,L))}
+location.reload()};
+function renderBackup(){const bk=load('knm_backup',{at:0}).at;$('bkHint').innerHTML='Copies all your saved games, My puzzles, lesson and puzzle progress and settings into one file you keep. Use it to move to another device, or to recover after the browser clears its data.<br>Last backup: <b>'+(bk?new Date(bk).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'never')+'</b>'}
+/* ---------- recently deleted: games and My puzzles can be restored for 60 days ---------- */
+let TRASH=loadArr('knm_trash').filter(x=>Date.now()-x.at<60*864e5);store('knm_trash',TRASH);
+function trashPut(kind,item){TRASH.unshift({kind,item,at:Date.now()});store('knm_trash',TRASH)}
+function renderTrash(){const el=$('trList');if(!el)return;
+el.innerHTML=TRASH.length?TRASH.map((x,i)=>{const it=x.item;const nm=it.name||it.opening||'Game '+(it.date||'');const left=60-Math.floor((Date.now()-x.at)/864e5);
+return'<div class="gitem"><div class="t">'+esc(nm)+' <small>'+(x.kind==='puz'?'My puzzle':'Saved game')+' · deleted '+new Date(x.at).toLocaleDateString('en-GB')+' · '+left+' days left</small></div><button class="btn small" data-a="res" data-i="'+i+'">Restore</button><button class="btn small" data-a="kill" data-i="'+i+'" aria-label="Delete for ever">✕</button></div>'}).join(''):'<p class="hint">Nothing here. Games and puzzles you delete wait here for 60 days.</p>';
+el.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const x=TRASH[+b.dataset.i];if(!x)return;
+if(b.dataset.a==='res'){if(x.kind==='puz'){if(!MYP.some(p=>p.id===x.item.id)){MYP.unshift(x.item);mypSave();mypRender()}}else{if(!S.saved.some(g=>g.id===x.item.id)){S.saved.unshift(x.item);store('knm_saved',S.saved)}}
+TRASH=TRASH.filter(y=>y!==x);store('knm_trash',TRASH);renderGames();modal('Restored','<p class="hint">“'+esc(x.item.name||x.item.opening||'Game')+'” is back in '+(x.kind==='puz'?'Editor › My puzzles':'Saved games')+'.</p>',[['ok','OK']])}
+else if((await modal('Delete for ever?','<p class="hint">This cannot be undone.</p>',[['yes','Delete'],['no','Keep']]))==='yes'){TRASH=TRASH.filter(y=>y!==x);store('knm_trash',TRASH);renderTrash()}}}
+$('gSearch').oninput=()=>renderGames();
+$('edSearch').oninput=()=>mypRender();
+function matchQ(q,...f){return !q||f.join(" ").toLowerCase().includes(q)}
+setTimeout(()=>{renderToday();renderInstall();renderBackup();firstRun()},0);
 
 /* ---------- boot ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
