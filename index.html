@@ -196,6 +196,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 .dodont .do b{color:var(--good)} .dodont .dont b{color:var(--bad)}
 #lBody p{margin:6px 0;line-height:1.55}
 .explain{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.why ul.whyl{margin:4px 0 4px 18px;padding:0}.why li{margin:2px 0}.pchip{display:inline-block;font-size:11px;padding:0 5px;margin-left:3px;border-radius:8px;background:var(--line);color:var(--muted);cursor:help}.whyp summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:4px}
 .explain ol{margin:4px 0 6px 18px;padding:0}
 /* explorer */
 .xopts{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
@@ -312,6 +313,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <div class="confirm-bar hidden" id="confirmBar"><span id="cfText"></span><button class="btn primary" id="cfYes">Confirm</button><button class="btn" id="cfNo">Cancel</button></div>
 <div class="actions" id="actions">
 <button id="aHint">Hint</button>
+<button id="aWhy" title="Show the best move and explain why it is best">Best move &amp; why</button>
 <button id="aAnalyse">Analyse first</button>
 <button id="aUndo">Take back</button>
 <button id="aFlip">Flip</button>
@@ -397,7 +399,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <!-- LEARN -->
 <section id="learn" class="hidden">
 <div id="lHome">
-<div class="panel"><div class="seg" id="lSeg"><button data-v="mid">Middlegame (100)</button><button data-v="end">Endgame (100)</button><button data-v="win">Rules &amp; tactics</button><button data-v="gam">Gambits</button><button data-v="ess">Endgame essentials</button><button data-v="capa">Capablanca</button><button data-v="prin">50 principles</button></div>
+<div class="panel"><div class="seg" id="lSeg"><button data-v="mid">Middlegame (100)</button><button data-v="end">Endgame (100)</button><button data-v="win">Rules &amp; tactics</button><button data-v="gam">Gambits</button><button data-v="ess">Endgame essentials</button><button data-v="capa">Capablanca</button><button data-v="book">Books</button><button data-v="prin">50 principles</button></div>
 <div id="lStats" style="margin-top:8px"></div></div>
 <div class="panel" id="lList"></div>
 </div>
@@ -817,7 +819,7 @@ G.g.header('Event',"KNIGHT'nMARE "+(G.train?'training':{drill:'drill',practice:'
 'White',side==='w'?'You':compName(),'Black',side==='b'?'You':compName());
 if(src){G.g.header('Opening',src.name);if(src.eco)G.g.header('ECO',src.eco)}
 const rated=mode==='rated';
-$('aHint').classList.toggle('hidden',rated);$('aAnalyse').classList.toggle('hidden',rated||!!G.train);
+$('aHint').classList.toggle('hidden',rated);$('aWhy').classList.toggle('hidden',rated||!!G.train);$('aAnalyse').classList.toggle('hidden',rated||!!G.train);
 $('aUndo').classList.toggle('hidden',rated||!!G.train);
 $('aRestart').classList.toggle('hidden',!G.edFen&&(!src||!!G.train));$('aRestart').textContent=G.edFen?'Back to editor':'Restart this line';
 $('aDraw').classList.toggle('hidden',mode==='drill');$('aResign').classList.toggle('hidden',!!G.train);
@@ -872,7 +874,7 @@ if(G.clk){$('topRow').insertAdjacentHTML('beforeend','<span class="clock" data-c
 renderMoveList($('gMoves'),G.g.history(),null,null,null);
 $('aAnalyse').classList.toggle('on',G.analyseOn);
 $('aAnalyse').disabled=G.mode==='drill';
-const busy=G.busy||G.over;$('aHint').disabled=busy;$('aUndo').disabled=G.busy||ply()===0;
+const busy=G.busy||G.over;$('aHint').disabled=busy;$('aWhy').disabled=busy||!humanTurn();$('aUndo').disabled=G.busy||ply()===0;
 $('aResign').disabled=G.over;$('aDraw').disabled=busy;
 if(!$('gEval').classList.contains('hidden'))setEvalBar($('gEval'),G.liveCp,G.orient);
 }
@@ -1032,7 +1034,7 @@ P.innerHTML='<div><b>'+esc(mv.san)+'</b>: '+verdict[0]+'</div>'+
 '<div class="btns"><button class="btn" id="pvCancel">Cancel</button><button class="btn" id="pvShow">Show engine\'s choice</button><button class="btn" style="background:var(--accent);color:var(--accent-ink)" id="pvGo">Play it</button></div>';
 if(reply){const r=new Chess(fenAfter).move(reply);G.arrows=[{from:r.from,to:r.to,color:'#e56f6f'}];renderGame()}
 $('pvCancel').onclick=()=>{G.preview=null;G.arrows=[];P.classList.add('hidden');renderGame()};
-$('pvShow').onclick=()=>{$('pvBest').classList.remove('hidden');if(before.best)G.arrows.push({from:before.best.slice(0,2),to:before.best.slice(2,4)});renderGame()};
+$('pvShow').onclick=()=>{$('pvBest').classList.remove('hidden');if(!$('pvBest').dataset.why){$('pvBest').dataset.why=1;$('pvBest').insertAdjacentHTML('beforeend','<div class="idea" id="pvWhy">Working out why…</div>');explainBest(fenBefore,12).then(x=>{const el=$('pvWhy');if(el&&G.preview)el.outerHTML=whyHtml(fenBefore,x.lines)})}if(before.best)G.arrows.push({from:before.best.slice(0,2),to:before.best.slice(2,4)});renderGame()};
 $('pvGo').onclick=()=>{G.preview=null;G.arrows=[];P.classList.add('hidden');commitPlayer(mv,leaving,hit)};
 }
 $('aAnalyse').onclick=()=>{if(G.mode!=='practice')return;G.analyseOn=!G.analyseOn;renderGame();
@@ -1052,9 +1054,17 @@ const fen=G.g.fen();const r=await evalFen(fen,900);G.busy=false;
 if(!r.best){renderGame();return}
 const san=uciToSan(fen,r.best);
 if(G.hint===0){G.sel=r.best.slice(0,2);G.hint=1;coach('Hint: there is a strong move with the '+PNAME[G.g.get(G.sel).type]+' on <b>'+G.sel+'</b>. Tap Hint again to see it.','')}
-else{G.arrows=[{from:r.best.slice(0,2),to:r.best.slice(2,4)}];G.hint=0;coach('Best move: <b>'+esc(san)+'</b> (eval '+fmt(r.cp)+' for you). Line: '+esc(pvToSan(fen,r.lines[0]?r.lines[0].pv:[r.best],5).join(' ')),'')}
+else{G.arrows=[{from:r.best.slice(0,2),to:r.best.slice(2,4)}];G.hint=0;coach('Best move: <b>'+esc(san)+'</b> (eval '+fmt(r.cp)+' for you). Line: '+esc(pvToSan(fen,r.lines[0]?r.lines[0].pv:[r.best],5).join(' '))+'<div class="idea">Working out why…</div>','');whyCoach(fen,'Best move: <b>'+esc(san)+'</b>.')}
 renderGame();
 };
+/* Best move & why: engine top 3, then the explainer (practice tools) */
+async function whyCoach(fen,head){const gid=G.id;const x=await explainBest(fen,12);if(gid!==G.id||G.g.fen()!==fen)return;
+if(x.lines[0])G.arrows=[{from:x.lines[0].pv[0].slice(0,2),to:x.lines[0].pv[0].slice(2,4)}];coach(head+whyHtml(fen,x.lines),'');renderGame()}
+$('aWhy').onclick=async()=>{if(G.busy||G.over||!humanTurn()||G.mode==='rated')return;
+const fen=G.g.fen();if(inBook()){const e=expectedKids()[0];const m=new Chess(fen).move(e.m);G.arrows=[{from:m.from,to:m.to,color:'#86c08a'}];
+coach('Book move: <b>'+esc(m.san)+'</b>.'+(e.t?'<div class="idea">'+esc(e.t)+'</div>':'')+'<div class="idea">Working out why…</div>','');renderGame();
+if(G.mode==='drill')G.mistakes++;whyCoach(fen,'Book move: <b>'+esc(m.san)+'</b>.'+(e.t?'<div class="idea">'+esc(e.t)+'</div>':''));return}
+G.busy=true;renderGame();coach('Thinking about the best move and why…','');await whyCoach(fen,'');G.busy=false;renderGame()};
 $('aUndo').onclick=()=>{
 if(G.edFen){if(!ply())return;if(G.busy){G.id++;G.busy=false}G.g.undo();G.fens.pop();G.over=false;G.hold=true;G.arrows=[];G.sel=null;G.hint=0;G.preview=null;$('preview').classList.add('hidden');
 coach('Move taken back. '+sideName(G.g.turn())+' to move: play any move yourself, press <b>Best move</b>, or undo again.','');renderGame();sbRender();if(S.set.showEval)liveEval();return}
@@ -1527,7 +1537,7 @@ const t=pzToday();$('pRating').textContent=Math.round(PZ.st.r);$('pToday').textC
 $('pGoal').textContent=!PZ_ALL.length?'No puzzle file found. Make sure puzzles.js sits next to index.html.':
 t>=PZ_GOAL?'Daily goal done ('+PZ_GOAL+'). Extra puzzles still count.':'Daily goal: '+PZ_GOAL+' puzzles, '+(PZ_GOAL-t)+' to go. Best Clock score: '+PZ.st.timedBest+'.';
 const sets=[{id:'mix',name:'Mixed training',desc:'Every theme, picked near your rating.'},{id:'due',name:'Due for review',desc:'Puzzles you missed, back on schedule.'}].concat(PZ_SETS);
-let lastGrp='';$('pSets').innerHTML=sets.map(s=>{const pool=pzPool(s.id);const hd=(s.group||'')!==lastGrp&&s.group==='legends'?'<h2 style="margin:14px 0 2px">Legends: learn from the greats</h2><p class="hint" style="margin:0">Only-moves from real wins by world champions and other all-time greats.</p>':'';lastGrp=s.group||'';const done=pool.filter(p=>PZ.seen[p.id]).length;
+let lastGrp='';$('pSets').innerHTML=sets.map(s=>{const pool=pzPool(s.id);const hd=(s.group||'')===lastGrp?'':s.group==='legends'?'<h2 style="margin:14px 0 2px">Legends: learn from the greats</h2><p class="hint" style="margin:0">Only-moves from real wins by world champions and other all-time greats.</p>':s.group==='books'?'<h2 style="margin:14px 0 2px">From your chess books</h2><p class="hint" style="margin:0">Positions taken from the books in your library, engine-checked. The lessons are in Learn › Books.</p>':'';lastGrp=s.group||'';const done=pool.filter(p=>PZ.seen[p.id]).length;
 return hd+'<button class="pset'+(s.id===PZ.set?' on':'')+'" data-s="'+esc(s.id)+'"><span class="t"><b>'+esc(s.name)+'</b><small>'+esc(s.desc||'')+'</small></span><span class="cnt">'+(s.id==='due'?pool.length:done+'/'+pool.length)+'</span></button>'}).join('');
 $('pSets').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;PZ.set=b.dataset.s;store('knm_puzset',{id:PZ.set});puzHome()};
 $('pMode').value=PZ.mode;$('pThink').checked=PZ.think;
@@ -1869,7 +1879,7 @@ function learnHome(){
 $('lHome').classList.remove('hidden');$('lView').classList.add('hidden');
 document.querySelectorAll('#lSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===LS.part));
 const doneN=part=>LL.filter(l=>l.part===part&&LS.done[l.id]).length;
-const PARTS={mid:'Middlegame',end:'Endgame',win:'Rules & tactics',gam:'Gambits',ess:'Endgame essentials',capa:'Capablanca',prin:'50 principles'};const totN=part=>LL.filter(l=>l.part===part).length;
+const PARTS={mid:'Middlegame',end:'Endgame',win:'Rules & tactics',gam:'Gambits',ess:'Endgame essentials',capa:'Capablanca',book:'Books',prin:'50 principles'};const totN=part=>LL.filter(l=>l.part===part).length;
 document.querySelectorAll('#lSeg button').forEach(b=>{const k=b.dataset.v,t=totN(k);b.innerHTML=esc(PARTS[k]||k)+(t?' <span class="lprog">'+Math.round(doneN(k)/t*100)+'%</span>':'')});
 const allD=LL.filter(l=>LS.done[l.id]).length,curT=totN(LS.part),nx=LL.find(l=>l.part===LS.part&&!LS.done[l.id]);
 $('lStats').innerHTML=plBar('All lessons',allD+' of '+LL.length,LL.length?allD/LL.length:0,'')+(curT?plBar(PARTS[LS.part],doneN(LS.part)+' of '+curT,doneN(LS.part)/curT,''):'')+
@@ -1887,7 +1897,7 @@ $('lSeg').onclick=e=>{const v=e.target.dataset.v;if(!v)return;LS.part=v;store('k
 function lessonOpen(id){
 const l=LL.find(x=>x.id===id);if(!l)return;LS.cur=l;
 $('lHome').classList.add('hidden');$('lView').classList.remove('hidden');window.scrollTo({top:0});
-$('lTitle').textContent=(['capa','ess','win','gam'].includes(l.part)?({ess:'Endgame essentials',win:'Rules & tactics',gam:'Gambits',capa:'Chess Fundamentals (Capablanca)'})[l.part]+' lesson '+l.n+' of '+LL.filter(x=>x.part===l.part).length:(l.part==='mid'?'Middlegame':'Endgame')+' lesson '+l.n+' of 100')+' · '+l.m;
+$('lTitle').textContent=(['capa','ess','win','gam','book'].includes(l.part)?({ess:'Endgame essentials',win:'Rules & tactics',gam:'Gambits',capa:'Chess Fundamentals (Capablanca)',book:'Books'})[l.part]+' lesson '+l.n+' of '+LL.filter(x=>x.part===l.part).length:(l.part==='mid'?'Middlegame':'Endgame')+' lesson '+l.n+' of 100')+' · '+l.m;
 let h='<h2>'+esc(l.t)+'</h2><div style="margin:4px 0 8px">'+l.p.map(prChip).join('')+'</div><p>'+esc(l.x)+'</p>'+
 '<div class="dodont"><div class="do"><b>Do</b>'+esc(l.do)+'</div><div class="dont"><b>Don\'t</b>'+esc(l.dont)+'</div></div>';
 $('lBody').innerHTML=h;
@@ -1949,6 +1959,135 @@ const pl=[...prin].filter(i=>PRIN[i]).slice(0,4);
 if(pl.length)h+='<div style="margin-top:6px"><b>Principles</b></div>'+pl.map(i=>'<div class="idea"><b>P'+i+'. '+esc(PRIN[i].t)+'</b>: '+esc(PRIN[i].r)+'</div>').join('');
 return h+'</div>';
 }
+/* ---------- move explainer: why the engine's best move is best, in terms of the 50 principles ----------
+Used by Play > Practice (Hint, Analyse first) and Review. Pure board logic plus the engine's lines:
+every reason is something the board shows (a fork, a loose piece, an open file...) tied to a principle. */
+const MX={
+turn(fen,c){const f=fen.split(' ');f[1]=c;f[3]='-';const g=new Chess();return g.load(f.join(' '))?g:null},
+/* pieces of colour `by` that attack square sq (a dummy enemy piece is put there so captures are generated) */
+attackers(fen,sq,by){const f=fen.split(' ');f[1]=by;f[3]='-';const g=new Chess();if(!g.load(f.join(' ')))return[];
+const cur=g.get(sq);if(cur&&cur.type==='k')return[];g.remove(sq);g.put({type:'n',color:by==='w'?'b':'w'},sq);
+return g.moves({verbose:true}).filter(m=>m.to===sq).map(m=>({from:m.from,piece:m.piece}))},
+pieces(g,c){const out=[];for(const r of g.board())for(const p of r)if(p&&p.color===c)out.push(p);return out},
+sqs(g){const out=[];g.board().forEach((r,i)=>r.forEach((p,j)=>{if(p)out.push({sq:'abcdefgh'[j]+(8-i),type:p.type,color:p.color})}));return out},
+mob(fen,sq){const c=new Chess(fen).get(sq);if(!c)return 0;const g=MX.turn(fen,c.color);return g?g.moves({square:sq}).length:0},
+/* captures colour c could make that win material: target undefended, or worth more than the capturer */
+threats(fen,c){const g=MX.turn(fen,c);if(!g)return[];const out=[];
+for(const m of g.moves({verbose:true})){if(!m.captured||m.captured==='k')continue;
+const def=MX.attackers(fen,m.to,c==='w'?'b':'w').length;const gain=def?PZ_VAL[m.captured]-PZ_VAL[m.piece]:PZ_VAL[m.captured];
+if(gain>=1)out.push({san:m.san,to:m.to,piece:m.captured,gain,by:m.piece})}
+return out.sort((a,b)=>b.gain-a.gain)},
+mateIn1(fen,c){const g=MX.turn(fen,c);if(!g||g.in_check())return null;for(const m of g.moves({verbose:true})){g.move(m);const mt=g.in_checkmate();g.undo();if(mt)return m.san}return null},
+/* the line piece on sq: first and second pieces met along each of its rays */
+rays(g,sq){const p=g.get(sq);if(!p||!'brq'.includes(p.type))return[];const dirs=[];
+if(p.type!=='b')dirs.push([1,0],[-1,0],[0,1],[0,-1]);if(p.type!=='r')dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
+const out=[];for(const[dx,dy]of dirs){let x='abcdefgh'.indexOf(sq[0]),y=+sq[1];const hit=[];
+while(hit.length<2){x+=dx;y+=dy;if(x<0||x>7||y<1||y>8)break;const s='abcdefgh'[x]+y;const q=g.get(s);if(q)hit.push({sq:s,type:q.type,color:q.color})}
+if(hit.length)out.push(hit)}return out},
+passed(g,sq,c){const f='abcdefgh'.indexOf(sq[0]),r=+sq[1];for(const s of MX.sqs(g)){if(s.type!=='p'||s.color===c)continue;
+const ff='abcdefgh'.indexOf(s.sq[0]),rr=+s.sq[1];if(Math.abs(ff-f)<=1&&(c==='w'?rr>r:rr<r))return false}return true},
+material(g){let w=0,b=0;for(const s of MX.sqs(g)){const v=PZ_VAL[s.type];if(s.color==='w')w+=v;else b+=v}return{w,b}}
+};
+/* reasons = [{t: text, p: [principle ids]}], strongest first */
+function whyMove(fen,uci,line){
+const g=new Chess(fen);const me=g.turn(),them=me==='w'?'b':'w';const R=[];const add=(t,p)=>R.push({t,p});
+const m=g.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});if(!m)return R;const after=g.fen();
+const name=PNAME[m.piece],cp=line&&line.cp!==undefined?line.cp:0;
+const before=new Chess(fen);const wasCheck=before.in_check();
+const matB=MX.material(before),matA=MX.material(g),lead=(matB[me]-matB[them]);
+const endgame=!MX.sqs(before).some(s=>s.type==='q')||matB.w+matB.b<=26;
+// ---- tactics
+if(g.in_checkmate()){add('It is checkmate.',[28]);return R}
+if(cp>9000){const n=Math.round((10000-cp)/10);if(n<=6)add('It starts a forced mate'+(n>1?' in '+n:'')+'. Forcing moves (checks first) leave the defender no time.',[28,23,33]);else add('It keeps a winning position: the engine already sees a forced win.',[39])}
+if(wasCheck)add('It gets out of check'+(m.captured?' by taking the checking piece':m.piece==='k'?' by moving the king':' by blocking')+'.',[25]);
+if(m.flags.includes('k')||m.flags.includes('q'))add('It castles: the king gets safe and a rook joins the game.',[5,6]);
+if(m.promotion)add('It promotes the pawn to a '+PNAME[m.promotion]+'.',[42]);
+if(m.captured){const defd=MX.attackers(after,m.to,them).length;
+if(!defd)add('It takes the '+PNAME[m.captured]+' on '+m.to+', which nothing was defending.',[24]);
+else if(PZ_VAL[m.captured]>PZ_VAL[m.piece])add('It wins material: a '+name+' (worth '+PZ_VAL[m.piece]+') takes a '+PNAME[m.captured]+' (worth '+PZ_VAL[m.captured]+').',[24]);
+else if(PZ_VAL[m.captured]===PZ_VAL[m.piece]&&lead>=2)add('It trades a '+name+' for a '+PNAME[m.captured]+'. You are ahead in material, so every trade brings the win closer.',[20,39]);
+else if(PZ_VAL[m.captured]===PZ_VAL[m.piece])add('It exchanges '+name+'s on '+m.to+'.',[20]);
+// removing a defender: something of theirs that this piece guarded is now loose and attacked
+const lost=MX.sqs(g).filter(s=>s.color===them&&s.type!=='k'&&s.sq!==m.to&&PZ_VAL[s.type]>=3&&MX.attackers(after,s.sq,me).length&&!MX.attackers(after,s.sq,them).length&&MX.attackers(fen,s.sq,them).some(a=>a.from===m.to));
+if(lost.length)add('It removes the defender: the '+PNAME[lost[0].type]+' on '+lost[0].sq+' is now loose.',[31])}
+if(m.san.includes('+')&&!g.in_checkmate()){const t=MX.turn(after,me);const direct=t&&t.moves({square:m.to,verbose:true}).some(x=>x.captured==='k');
+add(direct?'It gives check, so the opponent must answer it.':'It is a discovered check: the '+name+' steps aside and another piece gives check.',direct?[23]:[29,23])}
+// fork / double attack from the moved piece
+const t2=MX.turn(after,me);
+if(t2){const hits=t2.moves({square:m.to,verbose:true}).filter(x=>x.captured&&(x.captured==='k'||PZ_VAL[x.captured]>=3&&(PZ_VAL[x.captured]>PZ_VAL[m.piece]||!MX.attackers(after,x.to,them).length)||x.captured==='p'&&!MX.attackers(after,x.to,them).length&&!m.captured));
+const big=hits.filter(x=>x.captured!=='p');
+const safe=!MX.attackers(after,m.to,them).length||MX.attackers(after,m.to,me).length;
+if(big.length>=2)add('It forks: the '+name+' attacks '+big.slice(0,3).map(x=>x.captured==='k'?'the king':'the '+PNAME[x.captured]+' on '+x.to).join(' and ')+'. Only one can be saved.',[29,24]);
+else if(hits.length===1&&hits[0].captured!=='k'&&safe)add('It attacks the '+PNAME[hits[0].captured]+' on '+hits[0].to+'.',[24]);
+// discovered attack by another piece
+const nowHit=new Set(),wasHit=new Set();const t0=MX.turn(fen,me);
+if(t0)t0.moves({verbose:true}).forEach(x=>{if(x.captured&&x.from!==m.from)wasHit.add(x.to)});
+t2.moves({verbose:true}).forEach(x=>{if(x.captured&&x.from!==m.to&&(x.captured==='q'||x.captured==='r'))nowHit.add(x.to)});
+const disc=[...nowHit].filter(s=>!wasHit.has(s));
+if(disc.length&&!m.san.includes('+'))add('It opens a line: another piece now attacks the '+PNAME[g.get(disc[0]).type]+' on '+disc[0]+' (a discovered attack).',[29])}
+// pins and skewers along the moved piece's lines
+for(const h of MX.rays(g,m.to)){if(h.length<2||h[0].color!==them||h[1].color!==them)continue;
+const a=h[0],b=h[1];
+if((b.type==='k'||PZ_VAL[b.type]>PZ_VAL[a.type])&&a.type!=='k'&&PZ_VAL[a.type]>=1){add('It pins the '+PNAME[a.type]+' on '+a.sq+' to the '+PNAME[b.type]+' on '+b.sq+'.',[30]);break}
+if((a.type==='k'||PZ_VAL[a.type]>PZ_VAL[b.type])&&b.type!=='k'&&PZ_VAL[b.type]>=3){add('It skewers the '+PNAME[a.type]+' on '+a.sq+': when it moves, the '+PNAME[b.type]+' on '+b.sq+' behind it falls.',[30]);break}}
+// a new threat: mate next move, or winning material (only for quiet moves)
+if(!m.captured&&!m.san.includes('+')){const mt=MX.mateIn1(after,me);
+if(mt)add('It threatens mate with '+mt+' next move.',[28]);
+else{const th=MX.threats(after,me).filter(x=>!MX.threats(fen,me).some(y=>y.to===x.to));if(th.length&&!R.some(r=>/fork|attacks the/.test(r.t)))add('It threatens '+th[0].san+', winning the '+PNAME[th[0].piece]+'.',[29,24])}}
+// sacrifice
+if(!m.captured||PZ_VAL[m.captured]+1<PZ_VAL[m.piece]){const atk=MX.attackers(after,m.to,them);
+if(atk.length&&m.piece!=='k'&&PZ_VAL[m.piece]>=3&&(!MX.attackers(after,m.to,me).length||PZ_VAL[atk.map(a=>a.piece).sort((x,y)=>PZ_VAL[x]-PZ_VAL[y])[0]]<PZ_VAL[m.piece])&&cp>-100)
+add('It offers the '+name+' as a sacrifice: taking it walks into the line below. Time and activity count as much as material here.',[37,33])}
+// ---- defence: their threat before the move vs after it
+const oppBefore=MX.threats(fen,them),oppAfter=MX.threats(after,them);const oppMate=MX.mateIn1(fen,them);
+if(oppMate&&!MX.mateIn1(after,them))add('It stops the threat of '+oppMate+' mate. Always ask what your opponent wants first.',[21,25]);
+else if(oppBefore.length&&!oppBefore.some(x=>oppAfter.some(y=>y.to===x.to||y.piece===x.piece&&y.gain>=x.gain))){
+const x=oppBefore[0];add(x.to===m.from?'It moves the attacked '+name+' to a safe square.':'It deals with the threat '+x.san+' against your '+PNAME[x.piece]+'.',x.to===m.from?[26]:[21,25])}
+if(MX.attackers(after,m.to,them).length&&!MX.attackers(after,m.to,me).length&&m.piece!=='k'&&!R.some(r=>/sacrifice/.test(r.t))&&cp>-100)add('The '+name+' looks loose on '+m.to+', but the line shows it can\'t be taken safely.',[26,33]);
+// ---- positional ideas
+const rel=r=>me==='w'?r:9-r;const fr=+m.from[1],tr=+m.to[1],file=m.to[0];
+const plies=+fen.split(' ')[5];
+if('nb'.includes(m.piece)&&rel(fr)===1&&plies<=15)add('It develops a piece towards the centre.',[2]);
+if(m.piece==='p'&&'de'.includes(m.from[0])&&'cdef'.includes(file)&&[4,5].includes(rel(tr))&&plies<=15)add('It puts a pawn in the centre and claims space.',[1]);
+if(m.piece==='n'&&[4,5,6].includes(rel(tr))&&!m.captured){const own=MX.attackers(after,m.to,me).some(a=>a.piece==='p');
+const fi='abcdefgh'.indexOf(file);const pawnCan=MX.sqs(g).some(s=>s.type==='p'&&s.color===them&&Math.abs('abcdefgh'.indexOf(s.sq[0])-fi)===1&&(me==='w'?+s.sq[1]>tr:+s.sq[1]<tr));
+if(own&&!pawnCan)add('The knight lands on an outpost: a pawn guards it and no enemy pawn can chase it away.',[12])}
+if(m.piece==='r'&&m.from[0]!==file){const pawns=MX.sqs(g).filter(s=>s.type==='p'&&s.sq[0]===file);
+if(!pawns.length)add('The rook takes the open '+file+'-file.',[14]);else if(!pawns.some(s=>s.color===me))add('The rook goes to the half-open '+file+'-file, aiming at the pawn on it.',[14,18])}
+if((m.piece==='r'||m.piece==='q')&&rel(tr)===7&&rel(fr)!==7)add('The '+name+' reaches the 7th rank, where it attacks pawns and hems in the king.',[15]);
+if(m.piece==='b'){const mb=MX.mob(fen,m.from),ma=MX.mob(after,m.to);if(ma>=mb+3)add('The bishop moves to an open diagonal ('+mb+' → '+ma+' squares).',[13])}
+if(m.piece==='k'&&endgame&&!wasCheck){const c=s=>Math.max(Math.abs('abcdefgh'.indexOf(s[0])-3.5),Math.abs(+s[1]-4.5));if(c(m.to)<c(m.from))add('In the endgame the king is a fighting piece: it heads for the centre.',[41])}
+if(m.piece==='k'&&!MX.sqs(before).some(s=>'nbrq'.includes(s.type))){const ownP=MX.sqs(g).filter(s=>s.type==='p'&&s.color===me);
+if(ownP.some(s=>Math.abs('abcdefgh'.indexOf(s.sq[0])-'abcdefgh'.indexOf(m.to[0]))<=1&&(me==='w'?tr>+s.sq[1]:tr<+s.sq[1])))add('In a king and pawn ending the king leads the pawn: it takes the key squares in front of it and fights for the opposition.',[44,47,41])}
+if(m.piece==='p'&&MX.passed(before,m.from,me)&&!m.captured)add('It pushes a passed pawn: nothing can stop it but pieces, and they get tied down.',[42]);
+if(m.piece==='r'&&endgame){for(const s of MX.sqs(g)){if(s.type==='p'&&s.sq[0]===file&&MX.passed(g,s.sq,s.color)){const behind=s.color===me?(me==='w'?tr<+s.sq[1]:tr>+s.sq[1]):(me==='w'?tr>+s.sq[1]:tr<+s.sq[1]);
+if(behind){add('The rook goes behind the '+(s.color===me?'your':'enemy')+' passed pawn.',[43]);break}}}}
+if(!m.captured&&'nbrq'.includes(m.piece)&&!R.length){const mine=MX.sqs(before).filter(s=>s.color===me&&'nbr'.includes(s.type));
+const mobs=mine.map(s=>({sq:s.sq,v:MX.mob(fen,s.sq)}));const worst=mobs.sort((a,b)=>a.v-b.v)[0];
+if(worst&&worst.sq===m.from&&MX.mob(after,m.to)>=worst.v+3)add('It improves your worst piece: the '+name+' had '+worst.v+' moves, now it has '+MX.mob(after,m.to)+'.',[11])}
+const RANK=[/checkmate|forced mate/,/forks|wins material|nothing was defending|removes the defender/,/pins|skewers/,/discovered|opens a line/,/threatens/,/stops the threat|deals with the threat|to a safe square|out of check/,/sacrifice/,/gives check/,/promotes/];
+const rk=r=>{const i=RANK.findIndex(x=>x.test(r.t));return i<0?RANK.length:i};
+for(const r of R.filter(r=>/^It (pins|skewers) the \w+ on (\w\d)/.test(r.t))){const sq=r.t.match(/on ([a-h][1-8])/)[1];for(let i=R.length-1;i>=0;i--)if(R[i].t.startsWith('It attacks the')&&R[i].t.includes(' on '+sq+'.'))R.splice(i,1)}
+R.sort((a,b)=>rk(a)-rk(b));
+if(!R.length)add('A quiet move: no check, capture or direct threat, but it improves the position. The engine line shows the point.',[34]);
+return R}
+/* HTML block: reasons + principles + the follow-up + why not the runner-up */
+function whyHtml(fen,lines,opts){
+opts=opts||{};const L=(lines||[]).filter(l=>l&&l.pv&&l.pv[0]);if(!L.length)return'';
+const b=L[0];const me=new Chess(fen).turn();const san=uciToSan(fen,b.pv[0]);const R=whyMove(fen,b.pv[0],b);
+const prin=[];R.forEach(r=>r.p.forEach(i=>{if(!prin.includes(i))prin.push(i)}));
+let h='<div class="explain why"><b>Why '+esc(san)+' is best</b>'+(opts.noEval?'':' <span class="idea" style="display:inline">('+fmt(b.cp)+' for '+sideName(me)+')</span>')+
+'<ul class="whyl">'+R.slice(0,4).map(r=>'<li>'+esc(r.t)+' <span class="pchips">'+r.p.filter(i=>PRIN[i]).map(i=>'<span class="pchip" title="'+esc(PRIN[i].r)+'">P'+i+'</span>').join('')+'</span></li>').join('')+'</ul>';
+if(b.pv.length>1){const seq=pvToSan(fen,b.pv,7);const g2=new Chess(fen);g2.move({from:b.pv[0].slice(0,2),to:b.pv[0].slice(2,4),promotion:b.pv[0][4]});
+h+='<div class="idea">The point: <b>'+esc(seq.join(' '))+'</b>'+(b.pv[1]?'. Best reply '+esc(uciToSan(g2.fen(),b.pv[1]))+(()=>{const rr=whyMove(g2.fen(),b.pv[1],{cp:-b.cp}).filter(r=>!/^A quiet move/.test(r.t));return rr.length?' ('+esc(rr[0].t.replace(/^It /,'it ').replace(/\.$/,''))+')':''})()+'.':'')+'</div>'}
+if(L[1]){const s2=uciToSan(fen,L[1].pv[0]);const drop=b.cp-L[1].cp;
+if(drop>=30){let why='';if(L[1].pv[1]){const a=new Chess(fen);a.move({from:L[1].pv[0].slice(0,2),to:L[1].pv[0].slice(2,4),promotion:L[1].pv[0][4]});
+const rr=whyMove(a.fen(),L[1].pv[1],{cp:-L[1].cp}).filter(r=>!/^A quiet move/.test(r.t));why=' After '+esc(s2)+', '+sideName(a.turn())+' plays <b>'+esc(uciToSan(a.fen(),L[1].pv[1]))+'</b>'+(rr.length?': '+esc(rr[0].t.replace(/^It /,'it ')):'.')}
+h+='<div class="idea">Next best, '+esc(s2)+', is '+(drop/100).toFixed(1)+' worse.'+why+'</div>'}
+else h+='<div class="idea">'+esc(s2)+' is almost as good ('+fmt(L[1].cp)+').</div>'}
+if(prin.length)h+='<details class="whyp"><summary>Principles behind it</summary>'+prin.filter(i=>PRIN[i]).slice(0,5).map(i=>'<div class="idea"><b>P'+i+'. '+esc(PRIN[i].t)+'</b>: '+esc(PRIN[i].r)+' <i>'+esc(PRIN[i].w)+'</i></div>').join('')+'</details>';
+return h+'</div>'}
+async function explainBest(fen,depth){const r=await engine().run(fen,{depth:depth||12,cap:3000,multipv:3});return{lines:r.lines.filter(l=>l.pv&&l.pv[0]).sort((a,b)=>b.cp-a.cp)}}
 /* ---------- review: move explorer (every move of one piece, scored) and "best move and why" ---------- */
 const RX={tok:0,sel:null};
 /* plain-English description of what a move does, from the mover's point of view */
@@ -1998,7 +2137,7 @@ const res=await engine().run(fen,{depth:13,cap:3500,multipv:4});if(tok!==RX.tok|
 const L=res.lines.filter(l=>l.pv&&l.pv[0]).sort((a,b)=>b.cp-a.cp);if(!L.length)return;
 R.rxArrows=rxArrows(L);renderReview();
 const me=g.turn(),b=L[0],bSan=uciToSan(fen,b.pv[0]);const bestF=moveFeatures(fen,b.pv[0]).join(', ');
-let h='<div class="explain"><b>Best: '+esc(bSan)+'</b> ('+sideCp(b.cp,me)+'). It '+esc(moveFeatures(fen,b.pv[0]).join(', '))+'.'+
+const WR=whyMove(fen,b.pv[0],b);let h='<div class="explain"><b>Best: '+esc(bSan)+'</b> ('+sideCp(b.cp,me)+').<ul class="whyl" style="margin:4px 0 4px 18px;padding:0">'+WR.slice(0,4).map(r=>'<li>'+esc(r.t)+' '+r.p.filter(i=>PRIN[i]).map(i=>'<span class="pchip" title="'+esc(PRIN[i].t+': '+PRIN[i].r)+'">P'+i+'</span>').join('')+'</li>').join('')+'</ul>'+
 '<div class="idea">Engine line: '+esc(pvToSan(fen,b.pv,8).join(' '))+'</div>';
 if(b.pv[1]){const a=new Chess(fen);a.move({from:b.pv[0].slice(0,2),to:b.pv[0].slice(2,4),promotion:b.pv[0][4]});
 h+='<div class="idea">Best reply for '+sideName(me==='w'?'b':'w')+': <b>'+esc(uciToSan(a.fen(),b.pv[1]))+'</b>, which '+esc(moveFeatures(a.fen(),b.pv[1]).join(', '))+'.</div>'}
@@ -2219,7 +2358,7 @@ el.innerHTML='<h2>Today'+(allDone?' · all done, well played!':'')+'</h2><div cl
 el.onclick=e=>{const b=e.target.closest('[data-td]');if(!b)return;e.preventDefault();const k=b.dataset.td;
 if(k==='puz')navGo('puz');else if(k==='game')$('startBtn').scrollIntoView({behavior:'smooth',block:'center'});else if(k==='backup')backupExport();
 else if(k==='les'){navGo('learn');const n=nextLesson();if(n)lessonOpen(n.id)}}}
-function nextLesson(){const order=S.set.level==='beginner'?['win','ess','mid','end','gam','capa']:[LS.part,'mid','end','win','ess','gam','capa'];
+function nextLesson(){const order=S.set.level==='beginner'?['win','ess','mid','end','gam','capa','book']:[LS.part,'mid','end','win','ess','gam','capa','book'];
 for(const p of order){const l=LL.find(x=>x.part===p&&!LS.done[x.id]);if(l){LS.part=p;return l}}return null}
 /* ---------- navigation: 5 tabs, the rest under More ---------- */
 const MORE_TABS=[['rep','Openings','Repertoire, drills and the opening explorer'],['games','Saved games','Your games, PGN import, backup, recently deleted'],['edit','Editor','Set up any position, play it out, My puzzles'],['plan','Plan','Your training plan and progress']];
