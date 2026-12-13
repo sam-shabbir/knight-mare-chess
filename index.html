@@ -399,7 +399,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <!-- LEARN -->
 <section id="learn" class="hidden">
 <div id="lHome">
-<div class="panel"><div class="seg" id="lSeg"><button data-v="mid">Middlegame (100)</button><button data-v="end">Endgame (100)</button><button data-v="win">Rules &amp; tactics</button><button data-v="gam">Gambits</button><button data-v="ess">Endgame essentials</button><button data-v="capa">Capablanca</button><button data-v="book">Books</button><button data-v="prin">50 principles</button></div>
+<div class="panel"><div class="seg" id="lSeg"><button data-v="mid">Middlegame (100)</button><button data-v="end">Endgame (100)</button><button data-v="win">Rules &amp; tactics</button><button data-v="gam">Gambits</button><button data-v="ess">Endgame essentials</button><button data-v="endm">Endgames by material</button><button data-v="capa">Capablanca</button><button data-v="book">Books</button><button data-v="prin">50 principles</button></div>
 <div id="lStats" style="margin-top:8px"></div></div>
 <div class="panel" id="lList"></div>
 </div>
@@ -1879,7 +1879,7 @@ function learnHome(){
 $('lHome').classList.remove('hidden');$('lView').classList.add('hidden');
 document.querySelectorAll('#lSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===LS.part));
 const doneN=part=>LL.filter(l=>l.part===part&&LS.done[l.id]).length;
-const PARTS={mid:'Middlegame',end:'Endgame',win:'Rules & tactics',gam:'Gambits',ess:'Endgame essentials',capa:'Capablanca',book:'Books',prin:'50 principles'};const totN=part=>LL.filter(l=>l.part===part).length;
+const PARTS={mid:'Middlegame',end:'Endgame',win:'Rules & tactics',gam:'Gambits',ess:'Endgame essentials',capa:'Capablanca',book:'Books',endm:'Endgames by material',prin:'50 principles'};const totN=part=>LL.filter(l=>l.part===part).length;
 document.querySelectorAll('#lSeg button').forEach(b=>{const k=b.dataset.v,t=totN(k);b.innerHTML=esc(PARTS[k]||k)+(t?' <span class="lprog">'+Math.round(doneN(k)/t*100)+'%</span>':'')});
 const allD=LL.filter(l=>LS.done[l.id]).length,curT=totN(LS.part),nx=LL.find(l=>l.part===LS.part&&!LS.done[l.id]);
 $('lStats').innerHTML=plBar('All lessons',allD+' of '+LL.length,LL.length?allD/LL.length:0,'')+(curT?plBar(PARTS[LS.part],doneN(LS.part)+' of '+curT,doneN(LS.part)/curT,''):'')+
@@ -1897,7 +1897,7 @@ $('lSeg').onclick=e=>{const v=e.target.dataset.v;if(!v)return;LS.part=v;store('k
 function lessonOpen(id){
 const l=LL.find(x=>x.id===id);if(!l)return;LS.cur=l;
 $('lHome').classList.add('hidden');$('lView').classList.remove('hidden');window.scrollTo({top:0});
-$('lTitle').textContent=(['capa','ess','win','gam','book'].includes(l.part)?({ess:'Endgame essentials',win:'Rules & tactics',gam:'Gambits',capa:'Chess Fundamentals (Capablanca)',book:'Books'})[l.part]+' lesson '+l.n+' of '+LL.filter(x=>x.part===l.part).length:(l.part==='mid'?'Middlegame':'Endgame')+' lesson '+l.n+' of 100')+' · '+l.m;
+$('lTitle').textContent=(['capa','ess','win','gam','book','endm'].includes(l.part)?({ess:'Endgame essentials',win:'Rules & tactics',gam:'Gambits',capa:'Chess Fundamentals (Capablanca)',book:'Books',endm:'Endgames by material'})[l.part]+' lesson '+l.n+' of '+LL.filter(x=>x.part===l.part).length:(l.part==='mid'?'Middlegame':'Endgame')+' lesson '+l.n+' of 100')+' · '+l.m;
 let h='<h2>'+esc(l.t)+'</h2><div style="margin:4px 0 8px">'+l.p.map(prChip).join('')+'</div><p>'+esc(l.x)+'</p>'+
 '<div class="dodont"><div class="do"><b>Do</b>'+esc(l.do)+'</div><div class="dont"><b>Don\'t</b>'+esc(l.dont)+'</div></div>';
 $('lBody').innerHTML=h;
@@ -1906,7 +1906,7 @@ $('lBody').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const p
 $('lDiag').classList.toggle('hidden',!l.fen);
 if(l.fen){const turn=l.fen.split(' ')[1];renderBoard($('lBoard'),$('lArrows'),l.fen,{orient:'w',names:S.set.squareNames});$('lCap').textContent=(turn==='w'?'White':'Black')+' to move. '+(l.cap||'')}
 const pr=l.pr||'';$('lPractice').classList.toggle('hidden',!pr);
-$('lPractice').textContent=pr.startsWith('theme:')?'Practise: '+THEME_LABEL(pr.slice(6))+' puzzles':pr.startsWith('set:')?'Practise: '+setName(pr.slice(4))+' puzzles':pr.startsWith('game:')?'Practise: guess the moves of the model game':'Practise';
+$('lPractice').textContent=pr.startsWith('theme:')?'Practise: '+THEME_LABEL(pr.slice(6))+' puzzles':pr.startsWith('set:')?'Practise: '+setName(pr.slice(4))+' puzzles':pr.startsWith('game:')?'Practise: guess the moves of the model game':pr==='play'?'▶ Play it out against the engine':'Practise';
 $('lDone').textContent=LS.done[l.id]?'✓ Learned (tap to undo)':'Mark as learned';$('lDone').classList.toggle('on',!!LS.done[l.id]);
 const list=LL.filter(x=>x.part===l.part);const i=list.indexOf(l);$('lPrev').disabled=i<=0;$('lNext').disabled=i>=list.length-1;
 }
@@ -1915,6 +1915,8 @@ $('lPrev').onclick=()=>{const list=LL.filter(x=>x.part===LS.cur.part);const i=li
 $('lNext').onclick=()=>{const list=LL.filter(x=>x.part===LS.cur.part);const i=list.indexOf(LS.cur);if(i<list.length-1)lessonOpen(list[i+1].id)};
 $('lBack').onclick=()=>learnHome();
 $('lPractice').onclick=()=>{const pr=(LS.cur&&LS.cur.pr)||'';
+if(pr==='play'&&LS.cur.fen){const me=LS.cur.fen.split(' ')[1],cpu=me==='w'?'b':'w';tab('home');startGame({fen:LS.cur.fen,cpu,side:me,best:true});
+coach('<b>'+esc(LS.cur.t)+'</b>: you play '+sideName(me)+' against the strongest engine. '+(LS.cur.cap?esc(LS.cur.cap)+' ':'')+'Stuck? Press <b>Best move &amp; why</b>.','');window.scrollTo(0,0);return}
 if(pr.startsWith('game:')){const i=GMS.findIndex(g=>g.id===pr.slice(5));tab('puz');puzHome();if(i>=0)gmStart(i);return}
 tab('puz');if(pr.startsWith('set:')){PZ.filter=null;PZ.set=pr.slice(4)}else if(pr.startsWith('theme:'))PZ.filter={theme:pr.slice(6),from:LS.cur.t};
 pzStart()};
@@ -2358,7 +2360,7 @@ el.innerHTML='<h2>Today'+(allDone?' · all done, well played!':'')+'</h2><div cl
 el.onclick=e=>{const b=e.target.closest('[data-td]');if(!b)return;e.preventDefault();const k=b.dataset.td;
 if(k==='puz')navGo('puz');else if(k==='game')$('startBtn').scrollIntoView({behavior:'smooth',block:'center'});else if(k==='backup')backupExport();
 else if(k==='les'){navGo('learn');const n=nextLesson();if(n)lessonOpen(n.id)}}}
-function nextLesson(){const order=S.set.level==='beginner'?['win','ess','mid','end','gam','capa','book']:[LS.part,'mid','end','win','ess','gam','capa','book'];
+function nextLesson(){const order=S.set.level==='beginner'?['win','ess','endm','mid','end','gam','capa','book']:[LS.part,'mid','end','win','ess','endm','gam','capa','book'];
 for(const p of order){const l=LL.find(x=>x.part===p&&!LS.done[x.id]);if(l){LS.part=p;return l}}return null}
 /* ---------- navigation: 5 tabs, the rest under More ---------- */
 const MORE_TABS=[['rep','Openings','Repertoire, drills and the opening explorer'],['games','Saved games','Your games, PGN import, backup, recently deleted'],['edit','Editor','Set up any position, play it out, My puzzles'],['plan','Plan','Your training plan and progress']];
