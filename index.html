@@ -189,6 +189,8 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 .spark{width:100%;height:90px;display:block}
 /* learn */
 .prow{padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.revbar,.drillbar,.drillinfo{background:var(--surface);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px;box-shadow:inset 3px 0 0 var(--accent)}
+.ptab{width:100%;border-collapse:collapse;font-size:14px}.ptab th,.ptab td{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}.ptab th{color:var(--muted);font-weight:500;border-top:0}
 .dodont{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 @media(max-width:480px){.dodont{grid-template-columns:1fr}}
 .dodont div{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:14px}
@@ -236,6 +238,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <button data-tab="games" class="hidden">Games</button>
 <button data-tab="edit" class="hidden">Editor</button>
 <button data-tab="plan" class="hidden">Plan</button>
+<button data-tab="prog" class="hidden">Progress</button>
 <button id="navMore" aria-haspopup="dialog">More ▾</button>
 </nav>
 <div class="rating-chip"><b id="ratingNum">1600</b>rating</div>
@@ -274,6 +277,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <div class="row"><label for="speed">Reply speed</label>
 <select id="speed"><option value="fast">Fast</option><option value="normal">Normal</option><option value="slow">Slow</option></select></div>
 <div class="row"><label for="blunderCheck">Warn me before a blunder</label><input type="checkbox" class="switch" id="blunderCheck"></div>
+<div class="row"><label for="habit">Checks, captures, threats before each move</label><select id="habit"><option value="off">Off</option><option value="danger">When something is hanging</option><option value="always">Every move</option></select></div>
 <div class="row"><label for="showEval">Show evaluation bar while playing</label><input type="checkbox" class="switch" id="showEval"></div>
 <p class="hint" id="ratedNote">Rated games turn off hints, takebacks, move analysis and warnings.</p>
 </div>
@@ -308,6 +312,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <button data-add="3">+3 min</button>
 <button data-add="2">+2 min</button>
 </div>
+<div class="drillbar hidden" id="drillBar"></div>
 <div class="coach" id="coach"></div>
 <div class="preview hidden" id="preview"></div>
 <div class="confirm-bar hidden" id="confirmBar"><span id="cfText"></span><button class="btn primary" id="cfYes">Confirm</button><button class="btn" id="cfNo">Cancel</button></div>
@@ -315,6 +320,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <button id="aHint">Hint</button>
 <button id="aWhy" title="Show the best move and explain why it is best">Best move &amp; why</button>
 <button id="aAnalyse">Analyse first</button>
+<button id="aCmp" title="Compare your last move with the engine's best and explain the difference">Why was my move worse?</button>
 <button id="aUndo">Take back</button>
 <button id="aFlip">Flip</button>
 <button id="aDraw">Offer draw</button>
@@ -373,7 +379,7 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <div class="player-row" id="rBot"></div>
 <div class="seg ins-bar" id="rInsBar" role="group" aria-label="Show on board"></div><div class="hint ins-note" id="rInsNote"></div>
 <div class="coach" id="rCard"></div>
-<div class="panel" id="rExplore" style="margin-top:8px"><h2>Move explorer</h2><p class="hint">Tap any piece of the side to move: the engine scores every move it can make and shows the line. Or ask for the best move in the position and why it beats the others.</p><div class="actions" style="margin-top:6px"><button id="rxBest">Best move and why</button><button id="rxSimilar">Similar famous positions</button><button id="rxClear">Clear</button></div><div id="rxOut"></div></div>
+<div class="panel" id="rExplore" style="margin-top:8px"><h2>Move explorer</h2><p class="hint">Tap any piece of the side to move: the engine scores every move it can make and shows the line. Or ask for the best move in the position and why it beats the others.</p><div class="actions" style="margin-top:6px"><button id="rxBest">Best move and why</button><button id="rxCmp">Why was the game move worse?</button><button id="rxSimilar">Similar famous positions</button><button id="rxClear">Clear</button></div><div id="rxOut"></div></div>
 <div class="nav"><button id="rFirst" aria-label="First move">⏮</button><button id="rPrev" aria-label="Previous move">◀</button><button id="rBest">Show best</button><button id="rNext" aria-label="Next move">▶</button><button id="rLast" aria-label="Last move">⏭</button></div>
 <svg class="graph" id="rGraph" viewBox="0 0 400 70" preserveAspectRatio="none"></svg>
 <div class="panel" style="margin-top:8px" id="rStatus"><div id="rStatusText">Analysing…</div><div class="progress"><div id="rProg"></div></div></div>
@@ -424,6 +430,13 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <div class="panel"><h2>Puzzle rating</h2><svg class="spark" id="plSpark" viewBox="0 0 400 90" preserveAspectRatio="none" role="img"></svg><p class="hint" id="plSparkTxt"></p></div>
 <div class="panel"><h2>Puzzle sets</h2><div id="plSets"></div></div>
 <div class="panel"><h2>Coach's notes: what players at your level miss</h2><div id="plNotes"></div></div>
+</section>
+
+<section id="prog" class="hidden">
+<div class="panel"><h2>Your week</h2><div id="prFocus"></div><div id="prWeek"></div></div>
+<div class="panel"><h2>Puzzle accuracy by theme</h2><div id="prThemes"></div></div>
+<div class="panel"><h2>Endgame drills</h2><div id="prDrills"></div></div>
+<div class="panel"><h2>Rating trend</h2><div id="prTrend"></div></div>
 </section>
 
 <!-- PUZZLES -->
@@ -540,7 +553,7 @@ if(typeof GAMBIT_OPENINGS!=='undefined')OPENINGS.push(...GAMBIT_OPENINGS);
 function load(k,d){try{const v=localStorage.getItem(k);return v?Object.assign(Array.isArray(d)?[]:{},d,JSON.parse(v)):d}catch(e){return d}}
 function loadArr(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):[]}catch(e){return[]}}
 function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-const DEF={mode:'practice',opening:'italian',side:'w',elo:1500,bookDepth:'full',afterBook:'continue',speed:'normal',blunderCheck:true,showEval:false,squareNames:false,theme:'moonlit',clock:'none',sound:true,animate:true,confirmMoves:false,level:''};
+const DEF={mode:'practice',opening:'italian',side:'w',elo:1500,bookDepth:'full',afterBook:'continue',speed:'normal',blunderCheck:true,showEval:false,squareNames:false,theme:'moonlit',clock:'none',sound:true,animate:true,confirmMoves:false,level:'',habit:'off'};
 const S={set:load('knm_settings',DEF),rating:load('knm_rating',{r:1600,n:0,hist:[]}),drill:load('knm_drill',{}),saved:loadArr('knm_saved'),last:load('knm_last',null)};
 const saveSet=()=>store('knm_settings',S.set);
 /* ---------- helpers ---------- */
@@ -718,16 +731,16 @@ const extra=$('mBody').querySelectorAll('[data-v]');extra.forEach(x=>x.onclick=(
 }
 /* ---------- tabs ---------- */
 function tab(name){
-for(const s of['home','game','review','games','rep','puz','plan','learn','edit'])$(s).classList.toggle('hidden',s!==name);
+for(const s of['home','game','review','games','rep','puz','plan','learn','edit','prog'])$(s).classList.toggle('hidden',s!==name);
 const navName=name==='game'?'home':name;
 document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===navName));
-$('navMore').classList.toggle('on',['rep','games','edit','plan'].includes(navName));
+$('navMore').classList.toggle('on',['rep','games','edit','plan','prog'].includes(navName));
 if(name==='games')renderGames();if(name==='home'&&typeof renderToday==='function')renderToday();if(name==='edit')$('edConfirm').checked=!!S.set.confirmMoves;
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 if(b.dataset.tab==='home'&&G.g&&!G.over)return tab('game');
 if(b.dataset.tab==='review'&&!R.rec){if(S.last)return openReview(S.last);$('rEmpty').classList.remove('hidden');$('rMain').classList.add('hidden')}
-tab(b.dataset.tab);if(b.dataset.tab==='rep')renderRepHome();if(b.dataset.tab==='puz')puzHome();if(b.dataset.tab==='plan')planRender();if(b.dataset.tab==='learn')learnHome();if(b.dataset.tab==='edit')edRender()});
+tab(b.dataset.tab);if(b.dataset.tab==='rep')renderRepHome();if(b.dataset.tab==='puz')puzHome();if(b.dataset.tab==='plan')planRender();if(b.dataset.tab==='learn')learnHome();if(b.dataset.tab==='edit')edRender();if(b.dataset.tab==='prog')progRender()});
 /* ---------- setup screen ---------- */
 function initSetup(){
 const sel=$('opening');
@@ -735,7 +748,7 @@ const segs=[['modeSeg','mode'],['sideSeg','side']];
 for(const[id,k]of segs){const el=$(id);el.onclick=e=>{const v=e.target.dataset.v;if(!v)return;S.set[k]=v;saveSet();syncSetup()}}
 sel.onchange=()=>{S.set.opening=sel.value;if(sel.value.startsWith('rep:')){const c=courseById(sel.value.slice(4));if(c)S.set.side=c.side}saveSet();syncSetup()};
 $('elo').value=S.set.elo;$('elo').oninput=()=>{S.set.elo=+$('elo').value;$('eloVal').textContent=S.set.elo;saveSet()};
-for(const k of['bookDepth','afterBook','speed','theme','clock']){$(k).value=S.set[k];$(k).onchange=()=>{S.set[k]=$(k).value;saveSet();applyTheme()}}
+for(const k of['bookDepth','afterBook','speed','theme','clock','habit']){$(k).value=S.set[k];$(k).onchange=()=>{S.set[k]=$(k).value;saveSet();applyTheme()}}
 for(const k of['blunderCheck','showEval','squareNames','confirmMoves','sound','animate']){$(k).checked=S.set[k];$(k).onchange=()=>{S.set[k]=$(k).checked;saveSet()}}
 $('edConfirm').checked=S.set.confirmMoves;$('edConfirm').onchange=()=>{S.set.confirmMoves=$('edConfirm').checked;$('confirmMoves').checked=S.set.confirmMoves;saveSet()};
 $('startRating').value=S.rating.r;
@@ -774,6 +787,7 @@ function saveRep(){store('knm_rep',REP.courses)}
 function courseById(id){return REP.courses.find(c=>String(c.id)===String(id))||null}
 /* Spaced repetition intervals in hours for boxes 1..7 (Leitner style). [Guessing] tuned like common SRS apps. */
 const SRS_H=[0,4,24,72,168,336,720,2160];
+const PZ_H=[0,24,72,168,504,1440,2880,4320]; // puzzles: a miss comes back after 1 day, then 3, 7, 21, 60 days
 function srsGrade(n,ok){const now=Date.now();
 if(ok){if(n.b===undefined)n.b=1;else if(!n.d||n.d<=now)n.b=Math.min(7,n.b+1);n.d=now+SRS_H[n.b]*3600e3}
 else{n.b=1;n.d=now}
@@ -813,13 +827,13 @@ const cap=(opts.train||s.bookDepth==='full')?Infinity:+s.bookDepth*2;
 if(src&&src.len)src.len=Math.min(src.len,cap);
 Object.assign(G,{g:opts.fen?new Chess(opts.fen):new Chess(),id:(G.id||0)+1,mode,pc:side,elo:opts.best?3000:s.elo,best:!!opts.best,edFen:opts.fen||null,cpu:opts.cpu||null,hold:!!opts.hold,myId:opts.myId||null,opening:src,root:src?src.root:null,node:src?src.root:null,cap,
 train:opts.train||null,path:opts.path||null,graded:{},tstat:{ok:0,bad:0},bookLive:!!(src&&src.root.k.length),
-over:false,busy:false,sel:null,wrong:null,arrows:[],preview:null,hint:0,plyMiss:0,mistakes:0,orient:side,
+drill:opts.drill||null,over:false,busy:false,sel:null,wrong:null,arrows:[],preview:null,hint:0,plyMiss:0,mistakes:0,orient:side,
 fens:[opts.fen||new Chess().fen()],bookPlies:0,analyseOn:false,liveCp:0,leftBook:null});
 G.g.header('Event',"KNIGHT'nMARE "+(G.train?'training':{drill:'drill',practice:'practice',rated:'rated game'}[mode]),'Date',new Date().toISOString().slice(0,10).replace(/-/g,'.'),
 'White',side==='w'?'You':compName(),'Black',side==='b'?'You':compName());
 if(src){G.g.header('Opening',src.name);if(src.eco)G.g.header('ECO',src.eco)}
 const rated=mode==='rated';
-$('aHint').classList.toggle('hidden',rated);$('aWhy').classList.toggle('hidden',rated||!!G.train);$('aAnalyse').classList.toggle('hidden',rated||!!G.train);
+$('aHint').classList.toggle('hidden',rated);$('aCmp').classList.toggle('hidden',rated||!!G.train);$('aWhy').classList.toggle('hidden',rated||!!G.train);$('aAnalyse').classList.toggle('hidden',rated||!!G.train);
 $('aUndo').classList.toggle('hidden',rated||!!G.train);
 $('aRestart').classList.toggle('hidden',!G.edFen&&(!src||!!G.train));$('aRestart').textContent=G.edFen?'Back to editor':'Restart this line';
 $('aDraw').classList.toggle('hidden',mode==='drill');$('aResign').classList.toggle('hidden',!!G.train);
@@ -829,7 +843,7 @@ $('preview').classList.add('hidden');
 clockStart(!opts.fen&&!opts.train&&mode!=='drill'&&s.clock!=='none'?+s.clock:0);
 tab('game');
 if(src&&G.bookLive)bookCoach();else coach(humanTurn()?(G.edFen?sideName(G.g.turn())+' to move: your move.':'Your move.'):'The computer moves first.','');
-$('sandbox').classList.toggle('hidden',!G.edFen);$('aUndo').textContent=G.edFen?'Undo 1 move':'Take back';if(G.edFen)sbRender();
+$('sandbox').classList.toggle('hidden',!G.edFen);drRender();$('aUndo').textContent=G.edFen?'Undo 1 move':'Take back';if(G.edFen)sbRender();
 renderGame();
 if(!humanTurn())engineTurn();else if(s.showEval&&!rated&&!G.train)liveEval();
 }
@@ -929,6 +943,7 @@ leaving=true;
 }
 const fenAfter=probe.fen();
 if(G.mode==='practice'&&G.analyseOn)return startPreview(mv,fenAfter,leaving,hit);
+if(G.mode==='practice'&&S.set.habit&&S.set.habit!=='off'&&!hit&&!G.train){if(!(await habitCheck(mv,G.g.fen(),fenAfter))){renderGame();coach('Your move.','');return}}
 if(G.mode!=='rated'&&S.set.blunderCheck&&!hit){
 const ok=await blunderCheck(mv,fenAfter);if(!ok){renderGame();return}
 }
@@ -966,6 +981,7 @@ renderGame();
 if(g.game_over())return endGame();
 if(S.set.showEval&&G.mode!=='rated'&&!G.train)liveEval();
 if(G.edFen)sbRender();
+if(G.drill){drRender();if(humanTurn()){const dr=drCheck();if(dr){drFinish(dr);return}}}
 if(!humanTurn())engineTurn();else if(G.edFen)coach(sideName(g.turn())+' to move: your move.','');
 }
 function bookDone(){
@@ -1040,7 +1056,7 @@ $('pvGo').onclick=()=>{G.preview=null;G.arrows=[];P.classList.add('hidden');comm
 $('aAnalyse').onclick=()=>{if(G.mode!=='practice')return;G.analyseOn=!G.analyseOn;renderGame();
 coach(G.analyseOn?'Analyse first is on. Your moves are checked before they are played.':'Analyse first is off.','')};
 $('aHint').onclick=async()=>{
-if(G.busy||G.over||!humanTurn())return;
+if(G.busy||G.over||!humanTurn())return;drHelp();
 if(inBook()){
 const e=expectedKids()[0];const m=new Chess(G.g.fen()).move(e.m);
 if(G.hint===0){G.sel=m.from;G.hint=1;coach('Book hint: move the piece on <b>'+m.from+'</b>.','')}
@@ -1060,13 +1076,13 @@ renderGame();
 /* Best move & why: engine top 3, then the explainer (practice tools) */
 async function whyCoach(fen,head){const gid=G.id;const x=await explainBest(fen,12);if(gid!==G.id||G.g.fen()!==fen)return;
 if(x.lines[0])G.arrows=[{from:x.lines[0].pv[0].slice(0,2),to:x.lines[0].pv[0].slice(2,4)}];coach(head+whyHtml(fen,x.lines),'');renderGame()}
-$('aWhy').onclick=async()=>{if(G.busy||G.over||!humanTurn()||G.mode==='rated')return;
+$('aWhy').onclick=async()=>{if(G.busy||G.over||!humanTurn()||G.mode==='rated')return;drHelp();
 const fen=G.g.fen();if(inBook()){const e=expectedKids()[0];const m=new Chess(fen).move(e.m);G.arrows=[{from:m.from,to:m.to,color:'#86c08a'}];
 coach('Book move: <b>'+esc(m.san)+'</b>.'+(e.t?'<div class="idea">'+esc(e.t)+'</div>':'')+'<div class="idea">Working out why…</div>','');renderGame();
 if(G.mode==='drill')G.mistakes++;whyCoach(fen,'Book move: <b>'+esc(m.san)+'</b>.'+(e.t?'<div class="idea">'+esc(e.t)+'</div>':''));return}
 G.busy=true;renderGame();coach('Thinking about the best move and why…','');await whyCoach(fen,'');G.busy=false;renderGame()};
 $('aUndo').onclick=()=>{
-if(G.edFen){if(!ply())return;if(G.busy){G.id++;G.busy=false}G.g.undo();G.fens.pop();G.over=false;G.hold=true;G.arrows=[];G.sel=null;G.hint=0;G.preview=null;$('preview').classList.add('hidden');
+if(G.edFen){if(!ply())return;drHelp();if(G.busy){G.id++;G.busy=false}G.g.undo();G.fens.pop();G.over=false;G.hold=true;G.arrows=[];G.sel=null;G.hint=0;G.preview=null;$('preview').classList.add('hidden');
 coach('Move taken back. '+sideName(G.g.turn())+' to move: play any move yourself, press <b>Best move</b>, or undo again.','');renderGame();sbRender();if(S.set.showEval)liveEval();return}
 if(G.busy||G.mode==='rated'||G.train||!ply())return;
 do{G.g.undo();G.fens.pop()}while(G.g.turn()!==G.pc&&ply()>0);
@@ -1089,7 +1105,7 @@ if(G.g.history().length>=30&&engCp<=40){endGame('agreed')}
 else{coach('The computer declines the draw'+(G.g.history().length<30?' this early.':'.'),'');renderGame()}
 };
 $('aNew').onclick=()=>{G.id++;G.over=true;if(G.train)openCourse(G.opening.course.id);else tab('home')};
-$('aRestart').onclick=()=>{if(G.edFen){G.id++;G.over=true;tab('edit');edRender()}else startGame()};
+$('aRestart').onclick=()=>{if(G.drill){const id=G.drill.id;G.id++;G.over=true;tab('learn');lessonOpen(id);return}if(G.edFen){G.id++;G.over=true;tab('edit');edRender()}else startGame()};
 function sbRender(){
 $('sbCpu').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===G.cpu));
 $('sbBest').disabled=G.over;
@@ -1099,7 +1115,7 @@ $('sbCpu').onclick=e=>{const v=e.target.closest('[data-v]');if(!v||!G.edFen)retu
 if(G.cpu==='w'||G.cpu==='b')G.pc=G.cpu==='w'?'b':'w';
 renderGame();sbRender();if(!G.over&&!G.busy){if(!humanTurn())engineTurn();else coach(sideName(G.g.turn())+' to move: your move.','')}};
 $('sbFinish').onclick=()=>{if(!G.edFen)return;G.id++;G.busy=false;G.over=true;G.g.header('Result','*');const rec=gameRecord('*');S.last=rec;store('knm_last',rec);openReview(rec)};
-$('sbBest').onclick=()=>{if(!G.edFen||G.over||G.busy)return;G.hold=false;engineTurn(true)};
+$('sbBest').onclick=()=>{if(!G.edFen||G.over||G.busy)return;drHelp();G.hold=false;engineTurn(true)};
 $('sbEditor').onclick=()=>{if(!G.edFen)return;G.id++;G.busy=false;const f=G.g.fen().split(' ');ED.hist.push(ED.board);ED.board=f[0];ED.turn=f[1];ED.sel=null;edSave();G.over=true;tab('edit');edRender()};
 /* ---------- game clock ----------
 G.clk holds milliseconds left for each side. Every 100 ms the side to move loses the time since the last tick.
@@ -1163,7 +1179,7 @@ else if(g.insufficient_material()){res='1/2-1/2';why='Draw: not enough material 
 else{res='1/2-1/2';why='Draw by the 50-move rule.'}
 g.header('Result',res);
 const score=res==='1/2-1/2'?.5:((res==='1-0')===(G.pc==='w')?1:0);
-const headline=G.edFen?(res==='1-0'?'White wins':res==='0-1'?'Black wins':'Draw'):score===1?'You won':score===0?'You lost':'Draw';
+const headline=G.edFen&&!G.drill?(res==='1-0'?'White wins':res==='0-1'?'Black wins':'Draw'):score===1?'You won':score===0?'You lost':'Draw';
 let ratingHtml='';
 if(G.mode==='rated'){
 const R0=S.rating.r,E=1/(1+Math.pow(10,(G.elo-R0)/400));const K=S.rating.n<20?40:R0<2400?20:10;
@@ -1171,12 +1187,15 @@ const d=Math.round(K*(score-E));S.rating.r=R0+d;S.rating.n++;S.rating.hist.push(
 if(S.rating.hist.length>200)S.rating.hist.shift();store('knm_rating',S.rating);syncRating();
 ratingHtml='<p>Rating '+Math.round(R0)+' → <b>'+Math.round(S.rating.r)+'</b> ('+(d>=0?'+':'')+d+').</p><p class="hint">Your expected score against a '+G.elo+' opponent was '+Math.round(E*100)+'%. You scored '+(score*100)+'%. K = '+K+'.</p>';
 }
-const rec=gameRecord(res);S.last=rec;store('knm_last',rec);
+const rec=gameRecord(res);S.last=rec;store('knm_last',rec);if(!G.edFen||G.drill)logEv('game',score===1,G.mode);
+let drHtml='';if(G.drill&&!G.drill.done){const k=G.drill.goal.k,ok=k==='hold'?score>=.5:score===1;drHtml=await drFinish({ok,why:why+(ok?'':' The pass mark was not reached.')},true)}
 renderGame();
 coach('<div class="open">'+headline+'. '+why+'</div>','');
 const clkHtml=G.clk?'<p class="hint">Clock: '+G.clk.base+' min each. Your time left: '+clockFmt(G.clk[G.pc])+'.'+(G.clk.added?' You added '+G.clk.added+' min during the game.':' No extra time added.')+'</p>':'';
-const v=await modal(headline,'<p>'+why+'</p>'+ratingHtml+clkHtml,G.edFen?[['undo','Undo last move'],['review','Review the game'],['save','Save'],['new','Back to editor']]:[['review','Review the game'],['save','Save'],['new','New game']]);
+const v=await modal(headline,'<p>'+why+'</p>'+ratingHtml+clkHtml+drHtml,G.drill?[['retry','Try again'],['review','Review the game'],['lesson','Back to the lesson']]:G.edFen?[['undo','Undo last move'],['review','Review the game'],['save','Save'],['new','Back to editor']]:[['review','Review the game'],['save','Save'],['new','New game']]);
 if(v==='undo'){$('aUndo').click();return}
+if(v==='retry'){drStart(LL.find(l=>l.id===G.drill.id));return}
+if(v==='lesson'){const id=G.drill.id;tab('learn');lessonOpen(id);return}
 if(v==='new'&&G.edFen){tab('edit');edRender();return}
 if(v==='review')openReview(rec);
 else if(v==='save'){await saveNamed(rec);openReview(rec)}
@@ -1645,8 +1664,9 @@ function pzGrade(ok){
 if(!ok)P.failed=true;
 if(P.graded)return;P.graded=true;P.delta=undefined;
 const id=P.p.id;const s=PZ.seen[id]||{ok:0,fail:0};const now=Date.now();
-if(ok){s.ok++;if(s.b!==undefined){s.b=Math.min(7,s.b+1);s.d=now+SRS_H[s.b]*3600e3}}
-else{s.fail++;s.b=1;s.d=now+SRS_H[1]*3600e3}
+if(ok){s.ok++;if(s.b!==undefined){s.b=Math.min(7,s.b+1);s.d=now+PZ_H[s.b]*3600e3}}
+else{s.fail++;s.b=1;s.d=now+PZ_H[1]*3600e3}
+logEv('pz',ok,id);
 s.last=now;PZ.seen[id]=s;
 pzToday();PZ.st.today++;
 if(P.timer){if(ok)P.timer.score++;else P.timer.miss++}
@@ -1884,12 +1904,14 @@ document.querySelectorAll('#lSeg button').forEach(b=>{const k=b.dataset.v,t=totN
 const allD=LL.filter(l=>LS.done[l.id]).length,curT=totN(LS.part),nx=LL.find(l=>l.part===LS.part&&!LS.done[l.id]);
 $('lStats').innerHTML=plBar('All lessons',allD+' of '+LL.length,LL.length?allD/LL.length:0,'')+(curT?plBar(PARTS[LS.part],doneN(LS.part)+' of '+curT,doneN(LS.part)/curT,''):'')+
 (curT?(nx?'<button class="btn small" id="lCont" style="margin-top:6px">▶ Continue: '+esc(nx.n+'. '+nx.t)+'</button>':'<p class="hint">✓ Every lesson in '+esc(PARTS[LS.part])+' is learned.</p>'):'');
+{const rd=lrevDue(),dd=drDue();if(rd.length||dd.length){$('lStats').innerHTML+='<div class="actions two" style="margin-top:6px">'+(rd.length?'<button class="btn small" id="lRev">↻ Review '+rd.length+' lesson'+(rd.length>1?'s':'')+'</button>':'')+(dd.length?'<button class="btn small" id="lDrillDue">♔ '+dd.length+' endgame drill'+(dd.length>1?'s':'')+' due</button>':'')+'</div>';
+if($('lRev'))$('lRev').onclick=()=>lessonOpen(rd[0].id);if($('lDrillDue'))$('lDrillDue').onclick=()=>lessonOpen(dd[0].id)}}
 if(nx&&$('lCont'))$('lCont').onclick=()=>lessonOpen(nx.id);
 let h='';
 if(LS.part==='prin'){let fam='';for(const p of LP){if(p.f!==fam){fam=p.f;h+='<h2 style="margin:12px 0 4px">'+esc(fam)+'</h2>'}
 h+='<div class="prow"><b>P'+p.id+'. '+esc(p.t)+'</b><div>'+esc(p.r)+'</div><div class="hint" style="margin:2px 0 0">'+esc(p.w)+'</div></div>'}}
 else{let mod='';for(const l of LL.filter(x=>x.part===LS.part)){if(l.m!==mod){mod=l.m;const ms=LL.filter(x=>x.part===LS.part&&x.m===mod),md=ms.filter(x=>LS.done[x.id]).length;h+='<h2 style="margin:12px 0 4px">'+esc(mod)+' <span class="lprog">'+md+'/'+ms.length+(md===ms.length?' ✓':'')+'</span></h2>'}
-h+='<button class="pset" data-l="'+esc(l.id)+'"><span class="t"><b>'+l.n+'. '+esc(l.t)+'</b><small>'+l.p.map(i=>'P'+i).join(' · ')+(l.fen?' · diagram':'')+'</small></span><span class="cnt">'+(LS.done[l.id]?'✓':'')+'</span></button>'}}
+h+='<button class="pset" data-l="'+esc(l.id)+'"><span class="t"><b>'+l.n+'. '+esc(l.t)+'</b><small>'+l.p.map(i=>'P'+i).join(' · ')+(l.fen?' · diagram':'')+drBadge(l)+'</small></span><span class="cnt">'+(LS.done[l.id]?'✓':'')+'</span></button>'}}
 $('lList').innerHTML=h;
 $('lList').onclick=e=>{const b=e.target.closest('[data-l]');if(b)lessonOpen(b.dataset.l)};
 }
@@ -1900,26 +1922,163 @@ $('lHome').classList.add('hidden');$('lView').classList.remove('hidden');window.
 $('lTitle').textContent=(['capa','ess','win','gam','book','endm'].includes(l.part)?({ess:'Endgame essentials',win:'Rules & tactics',gam:'Gambits',capa:'Chess Fundamentals (Capablanca)',book:'Books',endm:'Endgames by material'})[l.part]+' lesson '+l.n+' of '+LL.filter(x=>x.part===l.part).length:(l.part==='mid'?'Middlegame':'Endgame')+' lesson '+l.n+' of 100')+' · '+l.m;
 let h='<h2>'+esc(l.t)+'</h2><div style="margin:4px 0 8px">'+l.p.map(prChip).join('')+'</div><p>'+esc(l.x)+'</p>'+
 '<div class="dodont"><div class="do"><b>Do</b>'+esc(l.do)+'</div><div class="dont"><b>Don\'t</b>'+esc(l.dont)+'</div></div>';
-$('lBody').innerHTML=h;
+if(l.goal){const s=DR[l.id];h+='<div class="drillinfo"><b>Drill</b>: you play '+sideName(l.goal.side)+'. Pass mark: '+esc(drGoalTxt(l.goal))+'.<br><span class="hint">'+(s?'Tries: '+s.tries+' · passed: '+s.passes+(s.best&&l.goal.k!=='hold'?' · best: '+s.best+' moves':'')+(s.d?' · next review: '+new Date(s.d).toLocaleDateString():''):'Not tried yet.')+'</span></div>'}
+$('lBody').innerHTML=lrevBar(l)+h;
 {const t=LL.filter(x=>x.part===l.part),d=t.filter(x=>LS.done[x.id]).length;$('lTitle').textContent+=' · '+Math.round(d/t.length*100)+'% of this part learned'}
-$('lBody').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PRIN[+b.dataset.p];modal('P'+p.id+'. '+p.t,'<p><b>'+esc(p.r)+'</b></p><p class="hint">'+esc(p.w)+'</p>',[['ok','OK']])};
+$('lBody').onclick=e=>{const rv=e.target.closest('[data-rev]');if(rv){lrevGrade(rv.dataset.rev==='1');return}const b=e.target.closest('[data-p]');if(!b)return;const p=PRIN[+b.dataset.p];modal('P'+p.id+'. '+p.t,'<p><b>'+esc(p.r)+'</b></p><p class="hint">'+esc(p.w)+'</p>',[['ok','OK']])};
 $('lDiag').classList.toggle('hidden',!l.fen);
 if(l.fen){const turn=l.fen.split(' ')[1];renderBoard($('lBoard'),$('lArrows'),l.fen,{orient:'w',names:S.set.squareNames});$('lCap').textContent=(turn==='w'?'White':'Black')+' to move. '+(l.cap||'')}
 const pr=l.pr||'';$('lPractice').classList.toggle('hidden',!pr);
-$('lPractice').textContent=pr.startsWith('theme:')?'Practise: '+THEME_LABEL(pr.slice(6))+' puzzles':pr.startsWith('set:')?'Practise: '+setName(pr.slice(4))+' puzzles':pr.startsWith('game:')?'Practise: guess the moves of the model game':pr==='play'?'▶ Play it out against the engine':'Practise';
+$('lPractice').textContent=pr.startsWith('theme:')?'Practise: '+THEME_LABEL(pr.slice(6))+' puzzles':pr.startsWith('set:')?'Practise: '+setName(pr.slice(4))+' puzzles':pr.startsWith('game:')?'Practise: guess the moves of the model game':pr==='play'?(l.goal?'▶ Start the drill (play it out)':'▶ Play it out against the engine'):'Practise';
 $('lDone').textContent=LS.done[l.id]?'✓ Learned (tap to undo)':'Mark as learned';$('lDone').classList.toggle('on',!!LS.done[l.id]);
 const list=LL.filter(x=>x.part===l.part);const i=list.indexOf(l);$('lPrev').disabled=i<=0;$('lNext').disabled=i>=list.length-1;
 }
-$('lDone').onclick=()=>{const l=LS.cur;if(!l)return;if(LS.done[l.id])delete LS.done[l.id];else LS.done[l.id]=Date.now();store('knm_lessons',LS.done);lessonOpen(l.id)};
+$('lDone').onclick=()=>{const l=LS.cur;if(!l)return;if(LS.done[l.id]){delete LS.done[l.id];delete LREV[l.id]}else{LS.done[l.id]=Date.now();LREV[l.id]={b:0,d:Date.now()+REV_D[0]*864e5};logEv('lesson',1,l.id)}lrevSave();store('knm_lessons',LS.done);lessonOpen(l.id)};
 $('lPrev').onclick=()=>{const list=LL.filter(x=>x.part===LS.cur.part);const i=list.indexOf(LS.cur);if(i>0)lessonOpen(list[i-1].id)};
 $('lNext').onclick=()=>{const list=LL.filter(x=>x.part===LS.cur.part);const i=list.indexOf(LS.cur);if(i<list.length-1)lessonOpen(list[i+1].id)};
 $('lBack').onclick=()=>learnHome();
 $('lPractice').onclick=()=>{const pr=(LS.cur&&LS.cur.pr)||'';
-if(pr==='play'&&LS.cur.fen){const me=LS.cur.fen.split(' ')[1],cpu=me==='w'?'b':'w';tab('home');startGame({fen:LS.cur.fen,cpu,side:me,best:true});
-coach('<b>'+esc(LS.cur.t)+'</b>: you play '+sideName(me)+' against the strongest engine. '+(LS.cur.cap?esc(LS.cur.cap)+' ':'')+'Stuck? Press <b>Best move &amp; why</b>.','');window.scrollTo(0,0);return}
+if(pr==='play'&&LS.cur.fen){drStart(LS.cur);return}
 if(pr.startsWith('game:')){const i=GMS.findIndex(g=>g.id===pr.slice(5));tab('puz');puzHome();if(i>=0)gmStart(i);return}
 tab('puz');if(pr.startsWith('set:')){PZ.filter=null;PZ.set=pr.slice(4)}else if(pr.startsWith('theme:'))PZ.filter={theme:pr.slice(6),from:LS.cur.t};
 pzStart()};
+
+/* ---------- activity log: one entry per puzzle, lesson, review, drill and finished game (for the Progress page) ---------- */
+const ACT=loadArr('knm_log');
+function logEv(k,ok,x){ACT.push({t:Date.now(),k,ok:ok?1:0,x:x||''});if(ACT.length>4000)ACT.splice(0,ACT.length-4000);store('knm_log',ACT)}
+
+/* ---------- spaced review: missed puzzles, learned lessons and endgame drills come back after 1, 3, 7 and 21 days ---------- */
+const REV_D=[1,3,7,21,60];
+function revNext(s,ok){s.b=ok?Math.min(REV_D.length-1,(s.b===undefined?-1:s.b)+1):0;s.d=Date.now()+REV_D[s.b]*864e5;return s}
+const LREV=load('knm_lrev',{});  // lesson id -> {b: step, d: due time}
+const lrevSave=()=>store('knm_lrev',LREV);
+function lrevDue(){const now=Date.now();return LL.filter(l=>LS.done[l.id]&&LREV[l.id]&&LREV[l.id].d<=now)}
+function lrevBar(l){const s=LREV[l.id];if(!LS.done[l.id]||!s||s.d>Date.now())return'';
+return'<div class="revbar"><b>↻ Review</b>: read the lesson again. Did you remember the main idea and the Do / Don\'t?<div class="actions two" style="margin-top:6px"><button class="btn" data-rev="1">✓ I remembered</button><button class="btn" data-rev="0">✗ I\'d forgotten</button></div></div>'}
+function lrevGrade(ok){const l=LS.cur;if(!l)return;revNext(LREV[l.id]||{},ok);LREV[l.id]=LREV[l.id]||{};lrevSave();logEv('rev',ok,l.id);
+const nx=lrevDue()[0];if(nx)lessonOpen(nx.id);else{learnHome();modal('Reviews done','<p>No more lessons are due today. '+(ok?'This one':'The one you\'d forgotten')+' comes back in '+REV_D[LREV[l.id].b]+' day'+(REV_D[LREV[l.id].b]>1?'s':'')+'.</p>',[['ok','OK']])}}
+
+/* ---------- endgame drills: each "Play it out" lesson has a pass mark (goal) ---------- */
+const DR=load('knm_drills',{});  // lesson id -> {tries, passes, helped, first, best, last, ok, b, d}
+const drSave=()=>store('knm_drills',DR);
+const DRL=()=>LL.filter(l=>l.goal);
+function drGoalTxt(g){return g.k==='mate'?'checkmate within '+g.n+' moves':g.k==='win'?'checkmate, or get '+g.lead+' or more points of material ahead (pawn 1, knight/bishop 3, rook 5, queen 9), within '+g.n+' moves':'hold for '+g.n+' moves without being mated or losing 2 or more points of material (a draw before that also passes)'}
+function drDue(){const now=Date.now();return DRL().filter(l=>DR[l.id]&&DR[l.id].d<=now)}
+function drMyMoves(){const D=G.drill,h=G.g.history().length;return D.s0===G.pc?Math.ceil(h/2):Math.floor(h/2)}
+function drLead(){const d=material(G.g.fen()).diff;return G.pc==='w'?d:-d}
+function drRender(){const el=$('drillBar');if(!el)return;const D=G.drill;el.classList.toggle('hidden',!D);if(!D)return;
+const n=drMyMoves(),lead=drLead(),g=D.goal;
+el.innerHTML='<b>Drill'+(D.done?' (finished)':'')+'</b>: '+esc(drGoalTxt(g))+'.<br><span class="hint">Your moves: <b>'+n+' / '+g.n+'</b> · material: <b>'+(lead>0?'+':'')+lead+'</b>'+(g.k==='win'?' (target +'+g.lead+')':'')+(D.help?' · help used '+D.help+'× (counts as practice, not a pass)':'')+'</span>'}
+function drHelp(){if(G.drill&&!G.drill.done){G.drill.help=(G.drill.help||0)+1;drRender()}}
+function drCheck(){const D=G.drill;if(!D||D.done||G.over)return null;const g=D.goal,n=drMyMoves(),lead=drLead();
+if(g.k==='win'&&lead>=g.lead)return{ok:true,why:'You reached a lead of +'+lead+' in '+n+' moves.'};
+if(g.k==='hold'&&lead<=D.lead0-2)return{ok:false,why:'You lost '+(D.lead0-lead)+' points of material after '+n+' moves.'};
+if(n>=g.n){if(g.k==='hold')return{ok:true,why:'You held for '+n+' moves.'};return{ok:false,why:g.n+' moves played without '+(g.k==='mate'?'checkmate':'reaching the target')+'.'}}
+return null}
+/* record the result; fromEnd = called inside endGame (returns html for its dialog) */
+async function drFinish(r,fromEnd){const D=G.drill;D.done=true;const id=D.id,n=drMyMoves();const s=DR[id]||{tries:0,passes:0,helped:0};
+const helped=r.ok&&D.help>0;const pass=r.ok&&!helped;s.tries++;s.last=Date.now();s.ok=pass;
+if(helped)s.helped=(s.helped||0)+1;
+if(pass){s.passes++;if(!s.first)s.first=Date.now();if(D.goal.k!=='hold')s.best=Math.min(s.best||999,n)}
+revNext(s,pass);DR[id]=s;drSave();logEv('drill',pass,id);drRender();
+const html='<p><b>'+(pass?'✓ Drill passed':helped?'Done, with help':'Not yet')+'</b>: '+esc(r.why)+(helped?' You used help '+D.help+'×, so try it once more on your own to pass.':'')+'</p>'+
+'<p class="hint">Pass mark: '+esc(drGoalTxt(D.goal))+'.'+(s.best&&D.goal.k!=='hold'?' Your best: '+s.best+' moves.':'')+' Tries: '+s.tries+', passed: '+s.passes+'. '+
+(pass?'It comes back for review in '+REV_D[s.b]+(REV_D[s.b]>1?' days.':' day.'):'It comes back tomorrow for another go.')+'</p>';
+if(fromEnd)return html;
+coach(html,pass?'ok':'warn');
+const v=await modal(pass?'Drill passed':helped?'Done, with help':'Not yet',html,[['retry','Try again'],['keep','Keep playing'],['lesson','Back to the lesson']]);
+if(v==='retry')drStart(LL.find(l=>l.id===id));else if(v==='lesson'){G.id++;G.over=true;tab('learn');lessonOpen(id)}
+return html}
+function drStart(l){if(!l||!l.fen)return;const g=l.goal,s0=l.fen.split(' ')[1],me=g?g.side:s0,cpu=me==='w'?'b':'w';tab('home');
+startGame({fen:l.fen,cpu,side:me,best:true,drill:g?{id:l.id,goal:g,s0,lead0:0,help:0,t:l.t}:null});
+if(G.drill){G.drill.lead0=drLead();$('sandbox').classList.add('hidden');$('aRestart').textContent='Back to the lesson'}
+drRender();
+coach('<b>'+esc(l.t)+'</b>: you play '+sideName(me)+' against the strongest engine. '+(g?'Pass mark: '+esc(drGoalTxt(g))+'. ':'')+(l.cap?'<div class="idea">'+esc(l.cap)+'</div>':'')+'<div class="idea">Best move &amp; why, Hint and Undo are there if you need them, but a pass needs a clean run.</div>','');
+window.scrollTo(0,0)}
+function drBadge(l){if(!l.goal)return'';const s=DR[l.id];return s&&s.passes?' · drill ✓':s&&s.tries?' · drill: not yet':' · drill'}
+
+/* ---------- blunder-check habit: checks, captures, threats before you move ---------- */
+function cctList(fen,c){const g=MX.turn(fen,c);if(!g)return{checks:[],caps:[],mate:null};const ms=g.moves({verbose:true});
+return{checks:ms.filter(m=>/[+#]/.test(m.san)).map(m=>m.san),caps:MX.threats(fen,c),mate:MX.mateIn1(fen,c)}}
+async function habitCheck(mv,fenBefore,fenAfter){
+const me=G.pc,them=me==='w'?'b':'w';const A=cctList(fenAfter,them);const B=cctList(fenBefore,me);
+const danger=A.mate||A.checks.length||A.caps.length;
+if(S.set.habit==='danger'&&!danger)return true;
+const li=(lab,arr)=>'<li><b>'+lab+'</b> '+(arr.length?arr.map(esc).join(', '):'none')+'</li>';
+const mineBetter=B.mate&&B.mate!==mv.san?B.mate:null;const myWins=B.caps.filter(c=>c.san!==mv.san);
+let h='<p>Before you play <b>'+esc(mv.san)+'</b>, look at what your opponent could do after it:</p><ul class="whyl">'+
+(A.mate?'<li><b>⚠ Mate in one:</b> '+esc(A.mate)+'</li>':'')+li('Checks:',A.checks.slice(0,6))+
+li('Captures that win material:',A.caps.slice(0,5).map(c=>c.san+' (wins '+(c.gain>=3?'a '+PNAME[c.piece]:c.gain+' point'+(c.gain>1?'s':''))+')'))+'</ul>';
+if(mineBetter||myWins.length)h+='<p class="hint">And for you, right now: '+(mineBetter?'<b>'+esc(mineBetter)+' is mate!</b> ':'')+(myWins.length?'winning captures: '+myWins.slice(0,4).map(c=>esc(c.san)).join(', ')+'.':'')+'</p>';
+if(!danger&&!mineBetter&&!myWins.length)h+='<p class="hint">Nothing forcing for either side. Now ask: what is my opponent planning, and does my move help my worst piece?</p>';
+const v=await modal('Checks, captures, threats',h,[['play','Play '+mv.san],['back','Think again']]);
+logEv('habit',v==='play'&&!danger,'');
+return v==='play'}
+
+/* ---------- "why was my move worse?": your move against the engine's best, in plain words ---------- */
+async function cmpHtml(fen,uci,depth){
+const g=new Chess(fen);if(g.game_over())return'<p class="hint">The game is over in this position.</p>';
+const me=g.turn(),them=me==='w'?'b':'w';const r=await moveCheck(fen,uci,depth||12);if(!r)return'';
+const b=r.best,p=r.played,bU=b.best,ps=uciToSan(fen,uci),bs=uciToSan(fen,bU);const pvOf=x=>x.pv||(x.lines&&x.lines[0]&&x.lines[0].pv)||[];b.pv=pvOf(b);p.pv=pvOf(p);
+const head='<div class="explain why"><b>Your move '+esc(ps)+'</b> ('+fmt(p.cp)+' for '+sideName(me)+')';
+if(r.isBest||r.drop<4){const R=whyMove(fen,uci,p).filter(x=>!/^A quiet move/.test(x.t));
+return head+'<div class="idea">'+(r.isBest?'This was the engine\'s best move.':'About as good as the best move, '+esc(bs)+' ('+fmt(b.cp)+').')+'</div>'+(R.length?'<ul class="whyl">'+R.slice(0,3).map(x=>'<li>'+esc(x.t)+'</li>').join('')+'</ul>':'')+'</div>'}
+const RB=whyMove(fen,bU,b),RP=whyMove(fen,uci,p);const seen=new Set(RP.map(x=>x.t));
+const missed=RB.filter(x=>!seen.has(x.t)&&!/^A quiet move/.test(x.t));
+let h=head+'<div class="idea">Best was <b>'+esc(bs)+'</b> ('+fmt(b.cp)+'). Your move cost about '+Math.round(r.drop)+'% of your winning chances.</div>';
+if(missed.length)h+='<div style="margin-top:4px"><b>What '+esc(bs)+' does that '+esc(ps)+' doesn\'t</b></div><ul class="whyl">'+missed.slice(0,3).map(x=>'<li>'+esc(x.t)+' '+x.p.filter(i=>PRIN[i]).map(i=>'<span class="pchip" title="'+esc(PRIN[i].r)+'">P'+i+'</span>').join('')+'</li>').join('')+'</ul>';
+const a=new Chess(fen);a.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});const fa=a.fen();
+const allow=[];const mt=MX.mateIn1(fa,them);if(mt)allow.push('it allows mate in one: '+mt);
+const th=MX.threats(fa,them);if(th.length)allow.push('it leaves material loose: '+th.slice(0,2).map(t=>t.san+' wins '+(t.gain>=3?'a '+PNAME[t.piece]:t.gain+' point'+(t.gain>1?'s':''))).join('; '));
+const rep=p.pv&&p.pv[1];let repTxt='';
+if(rep){const rr=whyMove(fa,rep,{cp:-p.cp}).filter(x=>!/^A quiet move/.test(x.t));repTxt='The best answer is <b>'+esc(uciToSan(fa,rep))+'</b>'+(rr.length?': '+esc(rr[0].t.replace(/^It /,'it ')):'.')}
+if(allow.length||repTxt)h+='<div style="margin-top:4px"><b>What '+esc(ps)+' allows</b></div><ul class="whyl">'+allow.map(x=>'<li>'+esc(x.charAt(0).toUpperCase()+x.slice(1))+'.</li>').join('')+(repTxt?'<li>'+repTxt+'</li>':'')+'</ul>';
+if(p.pv&&p.pv.length>1)h+='<div class="idea">Likely line after your move: '+esc(pvToSan(fen,p.pv,6).join(' '))+'</div>';
+if(b.pv&&b.pv.length>1)h+='<div class="idea">Line after '+esc(bs)+': '+esc(pvToSan(fen,b.pv,6).join(' '))+'</div>';
+return h+'</div>'}
+function lastMyMove(){const hist=G.g.history({verbose:true});for(let i=hist.length-1;i>=0;i--){const m=hist[i];if(m.color===G.pc)return{fen:G.fens[i],uci:m.from+m.to+(m.promotion||''),san:m.san}}return null}
+
+/* ---------- Progress page: this week against last week, weakest themes, drills, rating trends ---------- */
+function weekStart(off){const d=new Date();d.setHours(0,0,0,0);const dow=(d.getDay()+6)%7;d.setDate(d.getDate()-dow-7*(off||0));return d.getTime()}
+function progRender(){
+const w0=weekStart(0),w1=weekStart(1);const inW=(t,a,b)=>t>=a&&t<b;
+const wk=(a,b)=>{const E=ACT.filter(e=>inW(e.t,a,b));const pz=E.filter(e=>e.k==='pz');const dr=E.filter(e=>e.k==='drill');const gm=E.filter(e=>e.k==='game');
+return{pz:pz.length,pzOk:pz.filter(e=>e.ok).length,les:Object.values(LS.done).filter(t=>inW(t,a,b)).length,rev:E.filter(e=>e.k==='rev').length,
+drOk:dr.filter(e=>e.ok).length,dr:dr.length,gm:gm.length,gmW:gm.filter(e=>e.ok).length,
+rated:(S.rating.hist||[]).filter(h=>inW(new Date(h.d).getTime(),a,b)).reduce((s,h)=>s+h.delta,0)}};
+const A=wk(w0,Date.now()+1),B=wk(w1,w0);
+const pct=(o,n)=>n?Math.round(o/n*100)+'%':'–';const arrow=(a,b)=>a>b?' <span style="color:var(--good)">▲</span>':a<b?' <span style="color:var(--warn)">▼</span>':'';
+const row=(lab,a,b,fa,fb)=>'<tr><td>'+lab+'</td><td><b>'+(fa||a)+'</b>'+arrow(a,b)+'</td><td>'+(fb||b)+'</td></tr>';
+let h='<table class="ptab"><tr><th></th><th>This week</th><th>Last week</th></tr>'+
+row('Puzzles solved',A.pzOk,B.pzOk,A.pzOk+' of '+A.pz,B.pzOk+' of '+B.pz)+row('Puzzle accuracy',A.pz?A.pzOk/A.pz:0,B.pz?B.pzOk/B.pz:0,pct(A.pzOk,A.pz),pct(B.pzOk,B.pz))+
+row('Lessons learned',A.les,B.les)+row('Lesson reviews',A.rev,B.rev)+row('Endgame drills passed',A.drOk,B.drOk,A.drOk+' of '+A.dr,B.drOk+' of '+B.dr)+
+row('Games finished',A.gm,B.gm,A.gm+' ('+A.gmW+' won)',B.gm+' ('+B.gmW+' won)')+row('Rating change (rated games)',A.rated,B.rated,(A.rated>0?'+':'')+A.rated,(B.rated>0?'+':'')+B.rated)+'</table>';
+if(!ACT.length)h+='<p class="hint">Puzzles, reviews, drills and games are counted from today. Lessons use the dates you marked them learned.</p>';
+$('prWeek').innerHTML=h;
+// accuracy by theme, all puzzles you've tried
+const T={};for(const p of PZ_ALL){const s=PZ.seen[p.id];if(!s||!(s.ok+s.fail))continue;for(const t of(p.themes||[])){if(['middlegame','endgame','opening','short','long','veryLong','oneMove','master','advantage','crushing','equality'].includes(t))continue;
+const x=T[t]||(T[t]={ok:0,n:0});x.ok+=s.ok;x.n+=s.ok+s.fail}}
+const th=Object.entries(T).filter(([,x])=>x.n>=4).map(([t,x])=>({t,acc:x.ok/x.n,n:x.n})).sort((a,b)=>a.acc-b.acc);
+$('prThemes').innerHTML=th.length?th.slice(0,10).map((x,i)=>'<div class="prow" style="display:flex;align-items:center;gap:8px"><span style="flex:1">'+esc(THEME_LABEL(x.t))+' <small class="hint">'+x.n+' tries</small><div class="tr" style="height:6px;background:var(--surface);border-radius:3px;overflow:hidden;margin-top:3px"><div style="height:100%;width:'+Math.round(x.acc*100)+'%;background:'+(x.acc<.6?'var(--warn)':'var(--accent)')+'"></div></div></span><b>'+Math.round(x.acc*100)+'%</b>'+(i<3?'<button class="btn small" data-th="'+esc(x.t)+'">Train</button>':'')+'</div>').join('')+'<p class="hint">Weakest first. "Train" starts puzzles of that theme.</p>'
+:'<p class="hint">Solve a few more puzzles (at least 4 per theme) to see your accuracy by theme.</p>';
+$('prThemes').onclick=e=>{const b=e.target.closest('[data-th]');if(!b)return;navGo('puz');PZ.filter={theme:b.dataset.th,from:'Progress'};pzStart()};
+// drills
+const DL=DRL(),passed=DL.filter(l=>DR[l.id]&&DR[l.id].passes).length,due=drDue();const todo=DL.filter(l=>!(DR[l.id]&&DR[l.id].passes));
+$('prDrills').innerHTML=plBar('Endgame drills passed',passed+' of '+DL.length,DL.length?passed/DL.length:0,'')+
+(due.length?'<p><b>Due for another go:</b> '+due.map(l=>'<a href="#" data-dl="'+esc(l.id)+'">'+esc(l.t)+'</a>').join(', ')+'</p>':'')+
+(todo.length?'<p class="hint">Next to pass: '+todo.slice(0,4).map(l=>'<a href="#" data-dl="'+esc(l.id)+'">'+esc(l.t)+'</a>'+(DR[l.id]?' ('+DR[l.id].tries+' tries)':'')).join(', ')+'</p>':'<p class="hint">✓ Every drill passed.</p>');
+$('prDrills').onclick=e=>{const a=e.target.closest('[data-dl]');if(!a)return;e.preventDefault();navGo('learn');lessonOpen(a.dataset.dl)};
+// rating trends
+const spark=(vals,lab,target)=>{if(vals.length<2)return'<p class="hint">'+lab+': not enough data yet.</p>';const lo=Math.min(target,...vals)-20,hi=Math.max(target,...vals)+20;
+const X=i=>i/(vals.length-1)*396+2,Y=v=>58-(v-lo)/(hi-lo)*54;
+return'<div class="hint" style="margin-top:6px">'+lab+': <b>'+Math.round(vals[vals.length-1])+'</b> (from '+Math.round(vals[0])+')</div><svg class="spark" viewBox="0 0 400 60" preserveAspectRatio="none" style="height:60px"><line x1="0" x2="400" y1="'+Y(target)+'" y2="'+Y(target)+'" stroke="var(--line)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" points="'+vals.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')+'"/></svg>'};
+let r=S.rating.r;const gr=[r];for(let i=(S.rating.hist||[]).length-1;i>=0;i--){r-=S.rating.hist[i].delta;gr.unshift(r)}
+$('prTrend').innerHTML=spark(gr,'Game rating (rated games)',2000)+spark(PZ.st.hist||[],'Puzzle rating',2000)+'<p class="hint">Dashed line: 2000.</p>';
+// focus
+const f=[];if(th[0]&&th[0].acc<.7)f.push('puzzles on <b>'+esc(THEME_LABEL(th[0].t))+'</b> ('+Math.round(th[0].acc*100)+'%)');
+const pd=pzDue(PZ_ALL).length,ld=lrevDue().length;if(pd)f.push('<b>'+pd+'</b> puzzle'+(pd>1?'s':'')+' due for review');if(ld)f.push('<b>'+ld+'</b> lesson review'+(ld>1?'s':''));
+if(due.length)f.push('<b>'+due.length+'</b> endgame drill'+(due.length>1?'s':'')+' due');else if(todo[0])f.push('the drill <b>'+esc(todo[0].t)+'</b>');
+$('prFocus').innerHTML=f.length?'<p>Train next: '+f.join(' · ')+'.</p>':'<p>All caught up. Play a rated game and review it.</p>'}
 
 /* ---------- puzzle explanations: why the solution works, and which principles it follows ---------- */
 const PZ_VAL={p:1,n:3,b:3,r:5,q:9,k:0};
@@ -2157,6 +2316,10 @@ if(pl){const d=Math.max(0,b.cp-pl.cp);h+='<div class="idea">In the game, <b>'+es
 $('rxOut').innerHTML=h+'</div>'}
 $('rBoard').addEventListener('click',e=>{const t=e.target.closest('.sq');if(!t)return;rxPiece(t.dataset.sq)});
 $('rxBest').onclick=()=>rxBest();
+$('rxCmp').onclick=async()=>{if(R.i>=R.ucis.length){$('rxOut').innerHTML='<p class="hint">Step to a position where a move was played next (use ◀ ▶).</p>';return}
+const fen=rxFen(),u=R.ucis[R.i],tok=++RX.tok;$('rxOut').innerHTML='<p class="hint">Comparing '+esc(R.sans[R.i])+' with the best move…</p>';const h=await cmpHtml(fen,u,13);if(tok===RX.tok&&fen===rxFen())$('rxOut').innerHTML=h};
+$('aCmp').onclick=async()=>{if(G.busy||G.mode==='rated')return;const lm=lastMyMove();if(!lm){coach('Play a move first, then ask how it compares with the best move.','');return}
+drHelp();G.busy=true;renderGame();coach('Comparing '+esc(lm.san)+' with the best move…','');const gid=G.id;const h=await cmpHtml(lm.fen,lm.uci,12);G.busy=false;if(gid!==G.id)return;coach(h,'');renderGame()};
 $('rxClear').onclick=()=>{RX.tok++;RX.sel=null;R.rxArrows=null;$('rxOut').innerHTML='';renderReview()};
 
 /* ---------- names: ask for one in a dialog ---------- */
@@ -2355,15 +2518,17 @@ const gm=daily().games;
 const item=(k,lab,n,goal,btn)=>'<div class="td-item'+(n>=goal?' done':'')+'"><div class="td-top"><b>'+lab+'</b><span>'+Math.min(n,goal)+' / '+goal+(n>=goal?' ✓':'')+'</span></div><div class="tr"><div style="width:'+Math.min(100,n/goal*100)+'%"></div></div><button class="btn small" data-td="'+k+'">'+btn+'</button></div>';
 const allDone=pz>=goalP&&les>=1&&gm>=1;
 const bk=load('knm_backup',{at:0}).at,hasSaves=S.saved.length+MYP.length>0,old=hasSaves&&Date.now()-bk>14*864e5;
-el.innerHTML='<h2>Today'+(allDone?' · all done, well played!':'')+'</h2><div class="td-grid">'+item('puz','Puzzles',pz,goalP,'Solve')+item('les','Lesson',les,1,'Next lesson')+item('game','Game',gm,1,'Play')+'</div>'+
+const dueP=pzDue(PZ_ALL).length,dueL=lrevDue().length,dueD=drDue().length;
+el.innerHTML='<h2>Today'+(allDone?' · all done, well played!':'')+'</h2><div class="td-grid">'+item('puz','Puzzles',pz,goalP,'Solve')+item('les','Lesson',les,1,'Next lesson')+item('game','Game',gm,1,'Play')+'</div>'+(dueP+dueL+dueD?'<p class="hint" style="margin-top:8px">↻ Due for review: '+[dueP?'<a href="#" data-td="duep">'+dueP+' puzzle'+(dueP>1?'s':'')+'</a>':'',dueL?'<a href="#" data-td="duel">'+dueL+' lesson'+(dueL>1?'s':'')+'</a>':'',dueD?'<a href="#" data-td="dued">'+dueD+' endgame drill'+(dueD>1?'s':'')+'</a>':''].filter(Boolean).join(' · ')+'</p>':'')+
 (old?'<p class="hint" style="margin-top:8px">💾 '+(bk?'Your last backup was '+Math.floor((Date.now()-bk)/864e5)+' days ago.':'You have never made a backup.')+' <a href="#" data-td="backup">Back up now</a></p>':'');
 el.onclick=e=>{const b=e.target.closest('[data-td]');if(!b)return;e.preventDefault();const k=b.dataset.td;
 if(k==='puz')navGo('puz');else if(k==='game')$('startBtn').scrollIntoView({behavior:'smooth',block:'center'});else if(k==='backup')backupExport();
-else if(k==='les'){navGo('learn');const n=nextLesson();if(n)lessonOpen(n.id)}}}
+else if(k==='les'){navGo('learn');const n=nextLesson();if(n)lessonOpen(n.id)}
+else if(k==='duep'){navGo('puz');PZ.set='due';store('knm_puzset',{id:'due'});puzHome()}else if(k==='duel'){navGo('learn');const l=lrevDue()[0];if(l)lessonOpen(l.id)}else if(k==='dued'){navGo('learn');const l=drDue()[0];if(l)lessonOpen(l.id)}}}
 function nextLesson(){const order=S.set.level==='beginner'?['win','ess','endm','mid','end','gam','capa','book']:[LS.part,'mid','end','win','ess','endm','gam','capa','book'];
 for(const p of order){const l=LL.find(x=>x.part===p&&!LS.done[x.id]);if(l){LS.part=p;return l}}return null}
 /* ---------- navigation: 5 tabs, the rest under More ---------- */
-const MORE_TABS=[['rep','Openings','Repertoire, drills and the opening explorer'],['games','Saved games','Your games, PGN import, backup, recently deleted'],['edit','Editor','Set up any position, play it out, My puzzles'],['plan','Plan','Your training plan and progress']];
+const MORE_TABS=[['rep','Openings','Repertoire, drills and the opening explorer'],['games','Saved games','Your games, PGN import, backup, recently deleted'],['edit','Editor','Set up any position, play it out, My puzzles'],['plan','Plan','Your training plan and progress'],['prog','Progress','This week against last week, weak themes, drills, rating trend']];
 function navGo(t){const b=document.querySelector('nav button[data-tab="'+t+'"]');if(b)b.click()}
 $('navMore').onclick=async()=>{const v=await modal('More',
 '<div class="more-grid">'+MORE_TABS.map(([k,t,d])=>'<button class="pset" data-v="'+k+'"><span class="t"><b>'+t+'</b><small>'+d+'</small></span></button>').join('')+'</div>',[['close','Close']]);
