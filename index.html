@@ -833,7 +833,7 @@ G.g.header('Event',"KNIGHT'nMARE "+(G.train?'training':{drill:'drill',practice:'
 'White',side==='w'?'You':compName(),'Black',side==='b'?'You':compName());
 if(src){G.g.header('Opening',src.name);if(src.eco)G.g.header('ECO',src.eco)}
 const rated=mode==='rated';
-$('aHint').classList.toggle('hidden',rated);$('aCmp').classList.toggle('hidden',rated||!!G.train);$('aWhy').classList.toggle('hidden',rated||!!G.train);$('aAnalyse').classList.toggle('hidden',rated||!!G.train);
+$('aHint').classList.toggle('hidden',rated);$('aCmp').classList.toggle('hidden',rated||!!G.train);$('aWhy').classList.toggle('hidden',rated);$('aAnalyse').classList.toggle('hidden',rated||!!G.train);
 $('aUndo').classList.toggle('hidden',rated||!!G.train);
 $('aRestart').classList.toggle('hidden',!G.edFen&&(!src||!!G.train));$('aRestart').textContent=G.edFen?'Back to editor':'Restart this line';
 $('aDraw').classList.toggle('hidden',mode==='drill');$('aResign').classList.toggle('hidden',!!G.train);
@@ -863,7 +863,7 @@ if(G.g.turn()===G.pc&&inBook()){
 const e=expectedKids()[0];
 if(G.train&&e&&e.b===undefined){
 const m=new Chess(G.g.fen()).move(e.m);G.arrows=[{from:m.from,to:m.to,color:'#86c08a'}];
-h+='<div>New move: play <b>'+esc(e.m)+'</b>.'+(e.t?' '+esc(e.t):'')+'</div>';
+h+='<div>New move: play <b>'+esc(e.m)+'</b>.'+(e.t?' '+esc(e.t):'')+'</div><div class="idea">Press <b>Best move &amp; why</b> to see why it is played.</div>';
 }else h+='<div>Your move.'+bookProgress()+'</div>';
 }
 coach(h,'');
@@ -934,8 +934,8 @@ const exp=kids[0];G.mistakes++;G.plyMiss++;G.wrong=to;
 if(G.train&&!G.graded[p]){G.graded[p]=1;if(exp.b!==undefined){srsGrade(exp,false)}G.tstat.bad++}
 const names=kids.map(k=>'<b>'+esc(k.m)+'</b>').join(' or ');
 if(G.plyMiss>=2){const m=new Chess(G.g.fen()).move(exp.m);G.arrows=[{from:m.from,to:m.to,color:'#86c08a'}];
-coach('The book move is '+names+'. Play it to continue.'+(exp.t?'<div class="idea">'+esc(exp.t)+'</div>':''),'bad')}
-else coach('<b>'+esc(mv.san)+'</b> is not the book move. Try again.'+bookProgress(),'warn');
+coach('The book move is '+names+'. Play it to continue.'+(exp.t?'<div class="idea">'+esc(exp.t)+'</div>':'')+(G.train?'<div class="idea">Stuck? Press <b>Best move &amp; why</b> to see the move and why it is played.</div>':''),'bad')}
+else coach('<b>'+esc(mv.san)+'</b> is not the book move. Try again.'+bookProgress()+(G.train?'<div class="idea">Stuck? Press <b>Best move &amp; why</b> to see the move and why it is played.</div>':''),'warn');
 renderGame();setTimeout(()=>{G.wrong=null},500);return;
 }
 leaving=true;
@@ -1060,7 +1060,7 @@ if(G.busy||G.over||!humanTurn())return;drHelp();
 if(inBook()){
 const e=expectedKids()[0];const m=new Chess(G.g.fen()).move(e.m);
 if(G.hint===0){G.sel=m.from;G.hint=1;coach('Book hint: move the piece on <b>'+m.from+'</b>.','')}
-else{G.arrows=[{from:m.from,to:m.to,color:'#86c08a'}];coach('Book move: <b>'+esc(m.san)+'</b>.'+(e.t?'<div class="idea">'+esc(e.t)+'</div>':''),'')}
+else{G.arrows=[{from:m.from,to:m.to,color:'#86c08a'}];coach('Book move: <b>'+esc(m.san)+'</b>.'+(e.t?'<div class="idea">'+esc(e.t)+'</div>':'')+(G.train?'<div class="idea">Stuck? Press <b>Best move &amp; why</b> to see the move and why it is played.</div>':''),'')}
 if(G.mode==='drill')G.mistakes++;
 if(G.train&&!G.graded[ply()]){G.graded[ply()]=1;if(e.b!==undefined)srsGrade(e,false);G.tstat.bad++}
 return renderGame();
@@ -1076,10 +1076,21 @@ renderGame();
 /* Best move & why: engine top 3, then the explainer (practice tools) */
 async function whyCoach(fen,head){const gid=G.id;const x=await explainBest(fen,12);if(gid!==G.id||G.g.fen()!==fen)return;
 if(x.lines[0])G.arrows=[{from:x.lines[0].pv[0].slice(0,2),to:x.lines[0].pv[0].slice(2,4)}];coach(head+whyHtml(fen,x.lines),'');renderGame()}
+/* explain the book (or repertoire) move itself, compared with the engine's choices */
+async function bookWhyCoach(fen,uci,head){const gid=G.id;
+const r=await engine().run(fen,{depth:12,cap:3000,searchmoves:uci});const x=await explainBest(fen,12);
+if(gid!==G.id||G.g.fen()!==fen)return;
+const bl=(r.lines||[]).find(l=>l.pv&&l.pv[0]===uci);if(!bl){coach(head+whyHtml(fen,x.lines),'');renderGame();return}
+const L=[bl].concat(x.lines.filter(l=>l.pv[0]!==uci));
+G.arrows=[{from:uci.slice(0,2),to:uci.slice(2,4),color:'#86c08a'}];
+coach(head+whyHtml(fen,L,{title:'Why '+uciToSan(fen,uci)+' is played'}),'');renderGame()}
 $('aWhy').onclick=async()=>{if(G.busy||G.over||!humanTurn()||G.mode==='rated')return;drHelp();
-const fen=G.g.fen();if(inBook()){const e=expectedKids()[0];const m=new Chess(fen).move(e.m);G.arrows=[{from:m.from,to:m.to,color:'#86c08a'}];
-coach('Book move: <b>'+esc(m.san)+'</b>.'+(e.t?'<div class="idea">'+esc(e.t)+'</div>':'')+'<div class="idea">Working out why…</div>','');renderGame();
-if(G.mode==='drill')G.mistakes++;whyCoach(fen,'Book move: <b>'+esc(m.san)+'</b>.'+(e.t?'<div class="idea">'+esc(e.t)+'</div>':''));return}
+const fen=G.g.fen();if(inBook()){const e=expectedKids()[0];
+if(G.train&&e.b!==undefined&&!G.graded[ply()]){coach('Play this move from memory first. <b>Best move &amp; why</b> opens after a wrong try or a Hint.','warn');return}
+const m=new Chess(fen).move(e.m);G.arrows=[{from:m.from,to:m.to,color:'#86c08a'}];
+const hd=(G.train?'Your repertoire move: ':'Book move: ')+'<b>'+esc(m.san)+'</b>.'+(e.t?'<div class="idea">'+esc(e.t)+'</div>':'');
+coach(hd+'<div class="idea">Working out why…</div>','');renderGame();
+if(G.mode==='drill'&&!G.train)G.mistakes++;bookWhyCoach(fen,m.from+m.to+(m.promotion||''),hd);return}
 G.busy=true;renderGame();coach('Thinking about the best move and why…','');await whyCoach(fen,'');G.busy=false;renderGame()};
 $('aUndo').onclick=()=>{
 if(G.edFen){if(!ply())return;drHelp();if(G.busy){G.id++;G.busy=false}G.g.undo();G.fens.pop();G.over=false;G.hold=true;G.arrows=[];G.sel=null;G.hint=0;G.preview=null;$('preview').classList.add('hidden');
@@ -2237,7 +2248,7 @@ function whyHtml(fen,lines,opts){
 opts=opts||{};const L=(lines||[]).filter(l=>l&&l.pv&&l.pv[0]);if(!L.length)return'';
 const b=L[0];const me=new Chess(fen).turn();const san=uciToSan(fen,b.pv[0]);const R=whyMove(fen,b.pv[0],b);
 const prin=[];R.forEach(r=>r.p.forEach(i=>{if(!prin.includes(i))prin.push(i)}));
-let h='<div class="explain why"><b>Why '+esc(san)+' is best</b>'+(opts.noEval?'':' <span class="idea" style="display:inline">('+fmt(b.cp)+' for '+sideName(me)+')</span>')+
+let h='<div class="explain why"><b>'+esc(opts.title||'Why '+san+' is best')+'</b>'+(opts.noEval?'':' <span class="idea" style="display:inline">('+fmt(b.cp)+' for '+sideName(me)+')</span>')+
 '<ul class="whyl">'+R.slice(0,4).map(r=>'<li>'+esc(r.t)+' <span class="pchips">'+r.p.filter(i=>PRIN[i]).map(i=>'<span class="pchip" title="'+esc(PRIN[i].r)+'">P'+i+'</span>').join('')+'</span></li>').join('')+'</ul>';
 if(b.pv.length>1){const seq=pvToSan(fen,b.pv,7);const g2=new Chess(fen);g2.move({from:b.pv[0].slice(0,2),to:b.pv[0].slice(2,4),promotion:b.pv[0][4]});
 h+='<div class="idea">The point: <b>'+esc(seq.join(' '))+'</b>'+(b.pv[1]?'. Best reply '+esc(uciToSan(g2.fen(),b.pv[1]))+(()=>{const rr=whyMove(g2.fen(),b.pv[1],{cp:-b.cp}).filter(r=>!/^A quiet move/.test(r.t));return rr.length?' ('+esc(rr[0].t.replace(/^It /,'it ').replace(/\.$/,''))+')':''})()+'.':'')+'</div>'}
@@ -2245,7 +2256,8 @@ if(L[1]){const s2=uciToSan(fen,L[1].pv[0]);const drop=b.cp-L[1].cp;
 if(drop>=30){let why='';if(L[1].pv[1]){const a=new Chess(fen);a.move({from:L[1].pv[0].slice(0,2),to:L[1].pv[0].slice(2,4),promotion:L[1].pv[0][4]});
 const rr=whyMove(a.fen(),L[1].pv[1],{cp:-L[1].cp}).filter(r=>!/^A quiet move/.test(r.t));why=' After '+esc(s2)+', '+sideName(a.turn())+' plays <b>'+esc(uciToSan(a.fen(),L[1].pv[1]))+'</b>'+(rr.length?': '+esc(rr[0].t.replace(/^It /,'it ')):'.')}
 h+='<div class="idea">Next best, '+esc(s2)+', is '+(drop/100).toFixed(1)+' worse.'+why+'</div>'}
-else h+='<div class="idea">'+esc(s2)+' is almost as good ('+fmt(L[1].cp)+').</div>'}
+else if(drop<=-30)h+='<div class="idea">The engine prefers '+esc(s2)+' ('+fmt(L[1].cp)+'), '+(-drop/100).toFixed(1)+' better. The book move keeps you in the lines you have studied.</div>';
+else h+='<div class="idea">'+esc(s2)+' is about as good ('+fmt(L[1].cp)+').</div>'}
 if(prin.length)h+='<details class="whyp"><summary>Principles behind it</summary>'+prin.filter(i=>PRIN[i]).slice(0,5).map(i=>'<div class="idea"><b>P'+i+'. '+esc(PRIN[i].t)+'</b>: '+esc(PRIN[i].r)+' <i>'+esc(PRIN[i].w)+'</i></div>').join('')+'</details>';
 return h+'</div>'}
 async function explainBest(fen,depth){const r=await engine().run(fen,{depth:depth||12,cap:3000,multipv:3});return{lines:r.lines.filter(l=>l.pv&&l.pv[0]).sort((a,b)=>b.cp-a.cp)}}
