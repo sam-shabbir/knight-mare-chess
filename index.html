@@ -395,8 +395,10 @@ textarea{width:100%;max-width:100%;min-height:90px;resize:vertical}
 <div class="panel"><h2>Recently deleted</h2><div id="trList"></div></div>
 <div class="panel">
 <h2>Review a game from elsewhere</h2>
-<p class="hint">Paste a PGN from Chess.com, Lichess or a book.</p>
-<textarea id="pgnIn" placeholder="[Event &quot;…&quot;]&#10;1. e4 e5 2. Nf3 …"></textarea>
+<p class="hint">Paste a PGN, or a Lichess or Chess.com game link (needs internet). The game is saved to your list above.</p>
+<textarea id="pgnIn" placeholder="https://lichess.org/abcd1234&#10;https://www.chess.com/game/live/123456789&#10;or a PGN: 1. e4 e5 2. Nf3 …"></textarea>
+<div class="row"><label for="liUser">My Lichess name</label><input type="text" id="liUser" autocomplete="off" spellcheck="false" placeholder="optional"></div>
+<div class="row"><label for="ccUser">My Chess.com name</label><input type="text" id="ccUser" autocomplete="off" spellcheck="false" placeholder="needed for Chess.com links"></div>
 <div class="row"><label for="pgnSide">I played</label><select id="pgnSide"><option value="w">White</option><option value="b">Black</option></select></div>
 <button class="btn primary" id="pgnGo">Import and review</button>
 </div>
@@ -553,7 +555,7 @@ if(typeof GAMBIT_OPENINGS!=='undefined')OPENINGS.push(...GAMBIT_OPENINGS);
 function load(k,d){try{const v=localStorage.getItem(k);return v?Object.assign(Array.isArray(d)?[]:{},d,JSON.parse(v)):d}catch(e){return d}}
 function loadArr(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):[]}catch(e){return[]}}
 function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-const DEF={mode:'practice',opening:'italian',side:'w',elo:1500,bookDepth:'full',afterBook:'continue',speed:'normal',blunderCheck:true,showEval:false,squareNames:false,theme:'moonlit',clock:'none',sound:true,animate:true,confirmMoves:false,level:'',habit:'off'};
+const DEF={mode:'practice',opening:'italian',side:'w',elo:1500,bookDepth:'full',afterBook:'continue',speed:'normal',blunderCheck:true,showEval:false,squareNames:false,theme:'moonlit',clock:'none',sound:true,animate:true,confirmMoves:false,level:'',habit:'off',liUser:'',ccUser:''};
 const S={set:load('knm_settings',DEF),rating:load('knm_rating',{r:1600,n:0,hist:[]}),drill:load('knm_drill',{}),saved:loadArr('knm_saved'),last:load('knm_last',null)};
 const saveSet=()=>store('knm_settings',S.set);
 /* ---------- helpers ---------- */
@@ -1374,11 +1376,38 @@ else if((await modal('Delete this game?','<p class="hint">You can restore it fro
 const keys=Object.keys(S.drill);
 $('drillList').innerHTML=keys.length?keys.map(k=>{const c=k.slice(-1),id=k.slice(0,-2);const d=S.drill[k];const rc=id.startsWith('rep:')?courseById(id.slice(4)):null;return esc(OPEN[id]?OPEN[id].name:rc?rc.name:'Deleted repertoire')+' as '+sideName(c)+': '+d.clean+' clean of '+d.runs+(d.last?' (last '+d.last+')':'')}).join('<br>'):'No drills yet.';
 }
-$('pgnGo').onclick=()=>{
-const txt=$('pgnIn').value.trim();const g=new Chess();
+/* game links: fetch the PGN from Lichess or Chess.com (online only), then import it like a pasted PGN */
+$('liUser').value=S.set.liUser||'';$('ccUser').value=S.set.ccUser||'';
+$('liUser').onchange=()=>{S.set.liUser=$('liUser').value.trim();store('knm_settings',S.set)};
+$('ccUser').onchange=()=>{S.set.ccUser=$('ccUser').value.trim();store('knm_settings',S.set)};
+function linkKind(t){if(/^\s*\[|^\s*1\./.test(t))return null;
+let m=t.match(/lichess\.org\/(?:game\/(?:export\/)?)?([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(\/black|\/white)?/);if(m&&!/lichess\.org\/(training|analysis|study|forum|tournament|swiss|broadcast|team|@|editor|practice|streamer|coach|player|insights|inbox)/.test(t))return{site:'lichess',id:m[1],side:m[2]?m[2][1]:null};
+m=t.match(/chess\.com\/(?:[a-z]{2}\/)?(?:analysis\/)?(?:game\/)?(live|daily)(?:\/game)?\/(\d+)/i)||t.match(/chess\.com\/(?:[a-z]{2}\/)?game\/(\d+)/i);
+if(m)return{site:'chesscom',id:m[2]||m[1],kind:m[2]?m[1].toLowerCase():null};return null}
+async function fetchLinkPgn(L){
+if(!navigator.onLine)throw new Error('You are offline. Connect to the internet to open a game link, or paste the PGN instead.');
+if(L.site==='lichess'){const r=await fetch('https://lichess.org/game/export/'+L.id+'?clocks=false&evals=false&literate=false',{headers:{Accept:'application/x-chess-pgn'}});
+if(!r.ok)throw new Error(r.status===404?'Lichess could not find that game.':'Lichess did not answer (error '+r.status+'). Try again in a minute.');return r.text()}
+const u=(S.set.ccUser||'').trim().toLowerCase();if(!u)throw new Error('Chess.com links do not include the players, so enter your Chess.com name first, then press Import again.');
+const a=await fetch('https://api.chess.com/pub/player/'+encodeURIComponent(u)+'/games/archives');if(!a.ok)throw new Error(a.status===404?'Chess.com has no player called “'+u+'”.':'Chess.com did not answer (error '+a.status+').');
+const months=((await a.json()).archives||[]).slice(-12).reverse();
+for(let i=0;i<months.length;i++){$('pgnGo').textContent='Looking in Chess.com month '+(i+1)+' of '+months.length+'…';
+const r=await fetch(months[i]);if(!r.ok)continue;const gs=(await r.json()).games||[];const hit=gs.find(g=>g.url&&g.url.replace(/\/$/,'').endsWith('/'+L.id));if(hit&&hit.pgn)return hit.pgn}
+throw new Error('That game is not among '+u+'’s Chess.com games from the last 12 months. Check the name, or paste the PGN.')}
+function sideFromPgn(h,L){const me=[S.set.liUser,S.set.ccUser].filter(Boolean).map(x=>x.toLowerCase());
+if(me.includes((h.White||'').toLowerCase()))return'w';if(me.includes((h.Black||'').toLowerCase()))return'b';return L&&L.side||null}
+$('pgnGo').onclick=async()=>{
+let txt=$('pgnIn').value.trim();const L=linkKind(txt);let auto=null;
+if(L){const btn=$('pgnGo'),lbl=btn.textContent;btn.disabled=true;btn.textContent='Fetching the game…';
+try{txt=(await fetchLinkPgn(L)).trim()}catch(e){modal('Could not open that link','<p class="hint">'+esc(e.message||'The site could not be reached.')+'</p>',[['ok','OK']]);return}
+finally{btn.disabled=false;btn.textContent=lbl}}
+else if(/^https?:\/\//i.test(txt)){modal('Link not recognised','<p class="hint">Use a Lichess game link (lichess.org/abcd1234) or a Chess.com game link (chess.com/game/live/…), or paste the PGN.</p>',[['ok','OK']]);return}
+const g=new Chess();
 if(!txt||!g.load_pgn(txt,{sloppy:true})){modal('That PGN could not be read','<p class="hint">Check that it includes the moves, like "1. e4 e5 2. Nf3". Chess.com and Lichess exports work as they are.</p>',[['ok','OK']]);return}
-const h=g.header();const rec={id:Date.now(),date:new Date().toISOString().slice(0,16).replace('T',' '),pgn:g.pgn(),pc:$('pgnSide').value,mode:'import',elo:0,opening:h.Opening||((h.White||'?')+' vs '+(h.Black||'?')),book:[],result:h.Result||'*'};
-saveGame(rec);$('pgnIn').value='';openReview(rec);
+const h=g.header();auto=sideFromPgn(h,L);if(auto)$('pgnSide').value=auto;
+const rec={id:Date.now(),date:new Date().toISOString().slice(0,16).replace('T',' '),pgn:g.pgn(),pc:$('pgnSide').value,src:[h.Link,h.Site].find(x=>x&&/^https:\/\/(lichess\.org|www\.chess\.com)\//.test(x)),mode:'import',elo:0,opening:h.Opening||(h.ECOUrl?decodeURIComponent(h.ECOUrl.split('/').pop()).replace(/-/g,' ').replace(/\s+\d.*$/,''):'')||((h.White||'?')+' vs '+(h.Black||'?')),book:[],result:h.Result||'*'};
+const dup=rec.src&&S.saved.find(x=>x.src===rec.src);$('pgnIn').value='';if(dup){openReview(dup);return}
+saveGame(rec);openReview(rec);
 };
 /* ---------- repertoire: PGN in/out with variations ---------- */
 const START_FEN=new Chess().fen();
